@@ -1,6 +1,6 @@
 import { Pool, PoolClient } from "pg";
 
-type DatabaseRole = "admin" | "support_staff" | "report_submitter";
+type DatabaseRole = "admin" | "support_staff" | "report_submitter" | "public_story_reader";
 
 declare global {
     var kenaPool: Pool | undefined;
@@ -32,6 +32,7 @@ export async function withDatabaseRole<T>(
         await client.query("BEGIN");
         if (role === "admin") await client.query("SET LOCAL ROLE admin");
         else if (role === "support_staff") await client.query("SET LOCAL ROLE support_staff");
+        else if (role === "public_story_reader") await client.query("SET LOCAL ROLE public_story_reader");
         else await client.query("SET LOCAL ROLE report_submitter");
 
         if (staffId) {

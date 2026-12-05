@@ -5,11 +5,20 @@ import Link from "next/link";
 import {
     LangCode,
     pageText,
+    placeNames,
     placesData,
     storiesData,
+    storyTranslations,
     translations,
     ViewName,
 } from "@/data/appData";
+
+const speechLocales: Record<LangCode, string> = {
+    am: "am-ET",
+    om: "om-ET",
+    ti: "ti-ET",
+    so: "so-SO",
+};
 
 export function HomeView({
     lang,
@@ -21,6 +30,12 @@ export function HomeView({
     const [playing, setPlaying] = useState(false);
     const t = translations[lang];
 
+    useEffect(() => {
+        return () => {
+            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        };
+    }, []);
+
     const handleListen = () => {
         if (!("speechSynthesis" in window)) return;
         if (playing) {
@@ -28,7 +43,9 @@ export function HomeView({
             setPlaying(false);
         } else {
             const utter = new SpeechSynthesisUtterance(`${t.homeHeading} ${t.homeSubtitle}`);
+            utter.lang = speechLocales[lang];
             utter.onend = () => setPlaying(false);
+            utter.onerror = () => setPlaying(false);
             setPlaying(true);
             window.speechSynthesis.speak(utter);
         }
@@ -321,7 +338,7 @@ export function StoriesView({ lang }: { lang: LangCode; onNavigate?: (view: View
 
         let postId = String(stories.length + 1).padStart(2, "0");
         try {
-            const res = await fetch("/api/stories", {
+            const res = await fetch("/api/v1/stories", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -861,7 +878,7 @@ export function PlacesView({ lang }: { lang: LangCode }) {
                             type="button"
                             className={`map-pin ${place.id === selectedId ? "selected" : ""}`}
                             style={{ top: place.top, left: place.left }}
-                            title={place.name}
+                            title={placeNames[lang][place.id]}
                             onClick={() => setSelectedId(place.id)}
                         >
                             <span>{place.id}</span>

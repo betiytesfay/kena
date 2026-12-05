@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LangCode, pageText } from "@/data/appData";
+import { LangCode, pageText, translations } from "@/data/appData";
 
 interface DecoyScreenProps {
     onEnter: () => void;
@@ -59,7 +59,7 @@ export default function DecoyScreen({ onEnter, lang, onLanguageChange }: DecoySc
                         className="lang-select decoy-language"
                         value={lang}
                         onChange={(e) => onLanguageChange(e.target.value as LangCode)}
-                        aria-label="Language"
+                        aria-label={translations[lang].languageLabel}
                     >
                         <option value="am">አማርኛ</option>
                         <option value="om">Oromoo</option>

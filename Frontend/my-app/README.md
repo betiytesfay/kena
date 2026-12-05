@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kena Frontend & Confidential Support Portal
 
-## Getting Started
+Next.js application providing a safety-first decoy entry page, multilingual survivor reporting & support directory (`am`, `om`, `ti`, `so`), moderated public stories, and a protected staff/admin portal at `/admin`.
 
-First, run the development server:
+## Environment Variables
+
+Copy `.env.example` to `.env.local` (never commit `.env.local` or any real secrets):
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Required variables:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `DATABASE_URL`: PostgreSQL connection string for the UTF-8 Kena database.
+- `STORY_ENCRYPTION_KEY`: Server-only base64-encoded 32-byte key used for AES-256-GCM encryption of survivor city, phone, and story content. Generate one with:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
 
-## Learn More
+## Database Setup & Role Membership
 
-To learn more about Next.js, take a look at the following resources:
+1. Apply the base PostgreSQL schema from `../../backend/db/schema.sql`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+psql "$DATABASE_URL" -f ../../backend/db/schema.sql
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2. Apply the support portal migration:
 
-## Deploy on Vercel
+```bash
+psql "$DATABASE_URL" -f database/migrations/001_support_portal.sql
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. Ensure the runtime database user in `DATABASE_URL` can switch roles via `SET LOCAL ROLE` for row-level security (the migration attempts to grant these automatically to `current_user`, or run as a privileged PostgreSQL user):
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```sql
+GRANT admin, support_staff, report_submitter, public_story_reader TO <runtime_db_user>;
+```
+
+4. Optionally seed sample verified support organizations (`backend/db/seed.sql`). Note that `seed.sql` sample stories use PostgreSQL `pgp_sym_encrypt`, whereas portal-submitted stories use server-side AES-256-GCM (`STORY_ENCRYPTION_KEY`).
+
+## Bootstrapping Staff & Admin Accounts
+
+There is no public signup. Create the initial admin and support staff accounts from `Frontend/my-app` using `scripts/bootstrap-staff.mjs`:
+
+```bash
+STAFF_EMAIL="admin@example.org" \
+STAFF_PASSWORD="use-a-strong-password-12-plus-chars" \
+STAFF_DISPLAY_NAME="Admin Lead" \
+STAFF_ROLE="admin" \
+npm run bootstrap:staff
+```
+
+`STAFF_ROLE` accepts `admin` or `support_staff` (password must be at least 12 characters).
+
+## Staff & Admin Portal
+
+- `/admin` is protected by server-side session verification (`kena_staff_session` HTTP-only cookie) and redirects unauthenticated visitors to `/admin/sign-in`.
+- `/admin` is intentionally not linked in the public navigation.
+- Both `admin` and `support_staff` can review reports, update statuses, and refer cases to active, verified support centers.
+- Only `admin` accounts can approve or reject opted-in public stories and create, edit, or deactivate support centers.
+- Public `/api/stories` returns only opted-in, admin-approved stories and never exposes survivor city or phone.
+
+## Development & Verification
+
+```bash
+npm install
+npm run lint
+npx tsc --noEmit
+npm run build
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) for the public decoy and survivor app, or [http://localhost:3000/admin](http://localhost:3000/admin) for the protected staff portal.
