@@ -27,6 +27,8 @@ export async function POST(request: Request) {
     ) {
         return Response.json({ error: "Invalid email or password." }, { status: 400 });
     }
+    const email = body.email.trim();
+    const password = body.password;
 
     try {
         const account = await withDatabaseRole("admin", null, async (client) => {
@@ -39,12 +41,12 @@ export async function POST(request: Request) {
                  FROM staff_account
                  WHERE LOWER(email) = LOWER($1)
                  LIMIT 1`,
-                [body.email.trim()],
+                [email],
             );
             return result.rows[0] ?? null;
         });
 
-        const validPassword = await verifyPassword(body.password, account?.password_hash ?? dummyPasswordHash);
+        const validPassword = await verifyPassword(password, account?.password_hash ?? dummyPasswordHash);
         if (!account || !account.is_active || !validPassword) {
             return Response.json({ error: "Invalid email or password." }, { status: 401 });
         }
