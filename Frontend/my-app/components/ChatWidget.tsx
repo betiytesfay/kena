@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { LangCode } from "@/data/appData";
 
 interface RecommendedService {
@@ -84,12 +84,18 @@ export default function ChatWidget({ lang }: { lang: LangCode }) {
     const [messages, setMessages] = useState<ChatMessage[]>([
         { id: "welcome", sender: "bot", text: t.greeting },
     ]);
+    const msgCounterRef = useRef(0);
+
+    const nextMsgId = (prefix: string) => {
+        msgCounterRef.current += 1;
+        return `${prefix}-${msgCounterRef.current}`;
+    };
 
     const sendMessage = async (textToSend: string) => {
         const trimmed = textToSend.trim();
         if (!trimmed || loading) return;
 
-        const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: "user", text: trimmed };
+        const userMsg: ChatMessage = { id: nextMsgId("u"), sender: "user", text: trimmed };
         setMessages((prev) => [...prev, userMsg]);
         setInput("");
         setLoading(true);
@@ -102,7 +108,7 @@ export default function ChatWidget({ lang }: { lang: LangCode }) {
             });
             const data = await res.json();
             const botMsg: ChatMessage = {
-                id: `b-${Date.now()}`,
+                id: nextMsgId("b"),
                 sender: "bot",
                 text: data.reply || t.greeting,
                 services: data.services || [],
@@ -111,7 +117,7 @@ export default function ChatWidget({ lang }: { lang: LangCode }) {
         } catch {
             setMessages((prev) => [
                 ...prev,
-                { id: `b-${Date.now()}`, sender: "bot", text: t.greeting },
+                { id: nextMsgId("b"), sender: "bot", text: t.greeting },
             ]);
         } finally {
             setLoading(false);

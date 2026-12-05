@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import AdminPortal from "@/components/AdminPortal";
 import { getCurrentStaff } from "@/lib/auth";
 
+export const instant = false;
+
 export const metadata: Metadata = {
     title: "Kena support dashboard",
     robots: { index: false, follow: false },

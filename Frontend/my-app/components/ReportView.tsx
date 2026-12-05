@@ -267,7 +267,22 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
         <section>
             <div className="eyebrow">{c.reportEyebrow}</div>
             <h2 className="page-title">{c.reportTitle}</h2>
-            <p className="page-subtitle">{c.reportSubtitle}</p>
+            <p className="page-subtitle" style={{ marginBottom: "8px" }}>{c.reportSubtitle}</p>
+            <p style={{ marginBottom: "22px", fontSize: "0.95rem", color: "var(--text-secondary)" }}>
+                {lang === "am"
+                    ? "ከእኛ ጋር መነጋገር ይፈልጋሉ? ይደውሉ "
+                    : lang === "om"
+                    ? "Nu waliin dubbachuu barbaadduu? Bilbilaa "
+                    : lang === "ti"
+                    ? "ምሳና ክትዘራረቡ ትደልዩ ዶ? ደውሉ "
+                    : "Ma rabtaa inaad nala hadasho? Wac "}
+                <a
+                    href="tel:0900112233"
+                    style={{ color: "var(--primary)", fontWeight: 700, textDecoration: "underline" }}
+                >
+                    0900112233
+                </a>
+            </p>
 
             <form className="report-card story-report-form" onSubmit={handleSubmit}>
                 <div className="form-group">

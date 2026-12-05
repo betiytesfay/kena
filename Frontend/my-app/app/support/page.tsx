@@ -89,6 +89,7 @@ export default function SupportPortalPage() {
     const [svcIs247, setSvcIs247] = useState(true);
 
     const loadDashboard = useCallback(async (filter: string) => {
+        await Promise.resolve();
         setLoadingData(true);
         try {
             const qs = filter !== "all" ? `?status=${encodeURIComponent(filter)}` : "";
@@ -135,9 +136,11 @@ export default function SupportPortalPage() {
     }, []);
 
     useEffect(() => {
-        if (staff) {
-            loadDashboard(statusFilter);
-        }
+        if (!staff) return;
+        const timer = setTimeout(() => {
+            void loadDashboard(statusFilter);
+        }, 0);
+        return () => clearTimeout(timer);
     }, [staff, statusFilter, loadDashboard]);
 
     const handleLogin = async (e: FormEvent) => {

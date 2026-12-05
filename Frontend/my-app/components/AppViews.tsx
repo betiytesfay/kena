@@ -8,7 +8,6 @@ import {
     placeNames,
     placesData,
     storiesData,
-    storyTranslations,
     translations,
     ViewName,
 } from "@/data/appData";
