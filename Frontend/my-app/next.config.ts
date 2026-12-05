@@ -6,13 +6,13 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   async rewrites() {
-    const backendUrl =
+    const rawBackendUrl =
       process.env.BACKEND_URL ||
-      (process.env.NODE_ENV === "development" ? "http://localhost:5000" : "");
+      (process.env.NODE_ENV === "development"
+        ? "http://localhost:5000"
+        : "https://kena-backend.onrender.com");
 
-    if (!backendUrl) {
-      return [];
-    }
+    const backendUrl = rawBackendUrl.replace(/\/+$/, "");
 
     return [
       {
