@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { adminText, LangCode, translations } from "@/data/appData";
+import { usePreferredLanguage } from "@/lib/useLanguage";
 
 export default function AdminSignIn() {
-    const [lang, setLang] = useState<LangCode>("am");
+    const [lang, changeLanguage] = usePreferredLanguage();
     const [darkTheme, setDarkTheme] = useState(false);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -14,23 +16,8 @@ export default function AdminSignIn() {
     const common = translations[lang];
 
     useEffect(() => {
-        const saved = window.localStorage.getItem("kena-language");
-        if (saved && ["am", "om", "ti", "so"].includes(saved)) {
-            const next = saved as LangCode;
-            setLang(next);
-            document.documentElement.lang = next;
-        }
-    }, []);
-
-    useEffect(() => {
         document.documentElement.setAttribute("data-theme", darkTheme ? "dark" : "light");
     }, [darkTheme]);
-
-    const changeLanguage = (next: LangCode) => {
-        setLang(next);
-        window.localStorage.setItem("kena-language", next);
-        document.documentElement.lang = next;
-    };
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -63,7 +50,7 @@ export default function AdminSignIn() {
         <main className="staff-page">
             <section className="staff-signin-card">
                 <div className="staff-page-toolbar">
-                    <a className="staff-brand" href="/">{common.brandTitle}</a>
+                    <Link className="staff-brand" href="/">{common.brandTitle}</Link>
                     <div className="topbar-actions">
                         <select
                             className="lang-select"
@@ -124,7 +111,7 @@ export default function AdminSignIn() {
                         {submitting ? copy.loading : copy.signIn}
                     </button>
                 </form>
-                <a className="staff-back-link" href="/">{common.navHome}</a>
+                <Link className="staff-back-link" href="/">{common.navHome}</Link>
             </section>
         </main>
     );

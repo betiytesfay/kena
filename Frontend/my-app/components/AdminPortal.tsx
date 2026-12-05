@@ -10,6 +10,7 @@ import {
 import { supportServiceTypes } from "@/lib/support";
 import type { SupportServiceType } from "@/lib/support";
 import type { StaffUser } from "@/lib/auth";
+import { usePreferredLanguage } from "@/lib/useLanguage";
 
 interface Referral {
     nameAm: string;
@@ -122,7 +123,7 @@ function localizedName(lang: LangCode, nameAm: string, nameEn: string) {
 }
 
 export default function AdminPortal({ user }: { user: StaffUser }) {
-    const [lang, setLang] = useState<LangCode>("am");
+    const [lang, changeLanguage] = usePreferredLanguage();
     const [darkTheme, setDarkTheme] = useState(false);
     const [dashboard, setDashboard] = useState<DashboardData | null>(null);
     const [tab, setTab] = useState<"reports" | "contacts">("reports");
@@ -143,17 +144,24 @@ export default function AdminPortal({ user }: { user: StaffUser }) {
     const isAdmin = user.role === "admin";
 
     useEffect(() => {
-        const saved = window.localStorage.getItem("kena-language");
-        if (saved && ["am", "om", "ti", "so"].includes(saved)) {
-            const next = saved as LangCode;
-            setLang(next);
-            document.documentElement.lang = next;
-        }
-    }, []);
-
-    useEffect(() => {
         document.documentElement.setAttribute("data-theme", darkTheme ? "dark" : "light");
     }, [darkTheme]);
+
+    const applyDashboard = useCallback((result: DashboardData) => {
+        setDashboard(result);
+        setReportDrafts(
+            Object.fromEntries(
+                result.reports.map((report) => [
+                    report.id,
+                    {
+                        status: report.status,
+                        supportId: report.referredSupportId ?? "",
+                    },
+                ]),
+            ),
+        );
+        setError("");
+    }, []);
 
     const loadDashboard = useCallback(async () => {
         try {
@@ -164,35 +172,38 @@ export default function AdminPortal({ user }: { user: StaffUser }) {
             }
             if (!response.ok) throw new Error(copy.loadError);
             const result = await response.json() as DashboardData;
-            setDashboard(result);
-            setReportDrafts(
-                Object.fromEntries(
-                    result.reports.map((report) => [
-                        report.id,
-                        {
-                            status: report.status,
-                            supportId: report.referredSupportId ?? "",
-                        },
-                    ]),
-                ),
-            );
-            setError("");
+            applyDashboard(result);
         } catch {
             setError(copy.loadError);
         } finally {
             setLoading(false);
         }
-    }, [copy.loadError]);
+    }, [applyDashboard, copy.loadError]);
 
     useEffect(() => {
-        void loadDashboard();
-    }, [loadDashboard]);
-
-    const changeLanguage = (next: LangCode) => {
-        setLang(next);
-        window.localStorage.setItem("kena-language", next);
-        document.documentElement.lang = next;
-    };
+        let active = true;
+        fetch("/api/admin/dashboard", { cache: "no-store" })
+            .then(async (response) => {
+                if (response.status === 401) {
+                    window.location.replace("/admin/sign-in");
+                    return null;
+                }
+                if (!response.ok) throw new Error("loadError");
+                return response.json() as Promise<DashboardData>;
+            })
+            .then((result) => {
+                if (active && result) applyDashboard(result);
+            })
+            .catch(() => {
+                if (active) setError(copy.loadError);
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [applyDashboard, copy.loadError]);
 
     const handleLogout = async () => {
         try {
