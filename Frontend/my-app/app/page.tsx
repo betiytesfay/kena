@@ -1,69 +1,203 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useCallback, useEffect, useState } from "react";
+import DecoyScreen from "@/components/DecoyScreen";
+import ReportView from "@/components/ReportView";
+import { AdminView, HomeView, PlacesView, StoriesView } from "@/components/AppViews";
+import { LangCode, translations, ViewName } from "@/data/appData";
+
+export default function Page() {
+  const [isDecoy, setIsDecoy] = useState(true);
+  const [activeView, setActiveView] = useState<ViewName>("home");
+  const [lang, setLang] = useState<LangCode>("am");
+  const [darkTheme, setDarkTheme] = useState(false);
+
+  const t = translations[lang];
+
+  const handleQuickExit = useCallback(() => {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setActiveView("home");
+    setIsDecoy(true);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", darkTheme ? "dark" : "light");
+  }, [darkTheme]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isDecoy) {
+        handleQuickExit();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDecoy, handleQuickExit]);
+
+  if (isDecoy) {
+    return (
+      <DecoyScreen
+        onEnter={() => {
+          setActiveView("home");
+          setIsDecoy(false);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="app-shell">
+      {/* Top Header */}
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-circle">O</div>
+          <div className="brand-text">
+            <h1>{t.brandTitle}</h1>
+            <span>{t.brandSubtitle}</span>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <div className="topbar-actions">
+          <select
+            className="lang-select"
+            value={lang}
+            onChange={(e) => setLang(e.target.value as LangCode)}
+            aria-label="Language"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <option value="am">አማርኛ</option>
+            <option value="om">Oromoo</option>
+            <option value="ti">ትግርኛ</option>
+            <option value="so">Soomaali</option>
+          </select>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setDarkTheme((prev) => !prev)}
+            title="Dark / Light Theme"
           >
-            Documentation
-          </a>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+
+          <button type="button" className="exit-btn" onClick={handleQuickExit} title="ፈጣን መውጫ (Esc)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span className="exit-label">{t.exit}</span>
+          </button>
         </div>
-      </main>
+      </header>
+
+      <div className="workspace">
+        {/* Desktop Sidebar */}
+        <aside className="sidebar">
+          <nav className="nav-list">
+            <button
+              type="button"
+              className={`nav-item ${activeView === "home" ? "active" : ""}`}
+              onClick={() => setActiveView("home")}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+              <span>{t.navHome}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === "stories" ? "active" : ""}`}
+              onClick={() => setActiveView("stories")}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
+              <span>{t.navStories}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === "report" ? "active" : ""}`}
+              onClick={() => setActiveView("report")}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              </svg>
+              <span>{t.navReport}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === "places" ? "active" : ""}`}
+              onClick={() => setActiveView("places")}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span>{t.navPlaces}</span>
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            className={`nav-item ${activeView === "admin" ? "active" : ""}`}
+            onClick={() => setActiveView("admin")}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>{t.navAdmin}</span>
+          </button>
+        </aside>
+
+        {/* Active View Content */}
+        <main className="main-content">
+          {activeView === "home" && <HomeView lang={lang} onNavigate={setActiveView} />}
+          {activeView === "stories" && <StoriesView onNavigate={setActiveView} />}
+          {activeView === "report" && <ReportView onNavigate={setActiveView} />}
+          {activeView === "places" && <PlacesView />}
+          {activeView === "admin" && <AdminView />}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Bar */}
+      <nav className="mobile-bottom-nav">
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeView === "home" ? "active" : ""}`}
+          onClick={() => setActiveView("home")}
+        >
+          <span>{t.navHome}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeView === "stories" ? "active" : ""}`}
+          onClick={() => setActiveView("stories")}
+        >
+          <span>{t.navStories}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeView === "report" ? "active" : ""}`}
+          onClick={() => setActiveView("report")}
+        >
+          <span>{t.navReport}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeView === "places" ? "active" : ""}`}
+          onClick={() => setActiveView("places")}
+        >
+          <span>{t.navPlaces}</span>
+        </button>
+      </nav>
     </div>
   );
 }
