@@ -257,8 +257,8 @@ async function submitReport(req, res, next) {
             await deleteAudioFile(audioUrl);
             return res.status(400).json({ error: 'Consent is required to submit a report.' });
         }
-        if (!audioUrl && (trimmedStory.length < 10 || trimmedStory.length > 5000)) {
-            return res.status(400).json({ error: 'Please write at least 10 characters or record a voice message.' });
+        if (!audioUrl && (!trimmedStory || trimmedStory.length > 5000)) {
+            return res.status(400).json({ error: 'Please write your story or record a voice message.' });
         }
 
         const parsedAmount = Number(timeAmount);
@@ -275,12 +275,12 @@ async function submitReport(req, res, next) {
         if (phone && typeof phone === 'string' && phone.trim()) {
             if (!hasCallbackConsent) {
                 await deleteAudioFile(audioUrl);
-                return res.status(400).json({ error: 'Callback consent is required when providing a phone number.' });
+                return res.status(400).json({ code: 'callback_consent_required', error: 'Callback consent is required when providing a phone number.' });
             }
             normalizedPhone = normalizeEthiopianPhone(phone.trim());
             if (!normalizedPhone) {
                 await deleteAudioFile(audioUrl);
-                return res.status(400).json({ error: 'Invalid Ethiopian phone format. Use +2519XXXXXXXX or 09XXXXXXXX.' });
+                return res.status(400).json({ code: 'invalid_phone', error: 'Invalid Ethiopian phone format. Use +2519XXXXXXXX or 09XXXXXXXX.' });
             }
         }
 

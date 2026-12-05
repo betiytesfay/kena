@@ -191,8 +191,8 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
             setError(c.callbackConsentRequired);
             return;
         }
-        if (!audioBlob && story.trim().length < 10) {
-            setError(c.reportError);
+        if (!audioBlob && !story.trim()) {
+            setError(lang === "am" ? "እባክዎ ታሪክዎን ይጻፉ ወይም በድምጽ ይቅዱ።" : c.reportError);
             return;
         }
 
@@ -219,7 +219,7 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
             });
 
             if (!response.ok) {
-                const payload = await response.json().catch(() => null) as { code?: string } | null;
+                const payload = await response.json().catch(() => null) as { code?: string; error?: string } | null;
                 if (payload?.code === "invalid_phone") {
                     setError(c.invalidPhone);
                     return;
@@ -228,7 +228,8 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
                     setError(c.callbackConsentRequired);
                     return;
                 }
-                throw new Error("Report submission failed");
+                setError(payload?.error || c.reportError);
+                return;
             }
             clearRecording();
             setSubmitted(true);

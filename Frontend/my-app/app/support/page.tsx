@@ -68,6 +68,9 @@ export default function SupportPortalPage() {
     const [statusFilter, setStatusFilter] = useState<string>("all");
     const [loadingData, setLoadingData] = useState(false);
     const [actionMessage, setActionMessage] = useState("");
+    const [notifOpen, setNotifOpen] = useState(false);
+
+    const newReports = stories.filter((s) => s.status === "submitted");
 
     const [orgNameAm, setOrgNameAm] = useState("");
     const [orgNameEn, setOrgNameEn] = useState("");
@@ -90,9 +93,9 @@ export default function SupportPortalPage() {
         try {
             const qs = filter !== "all" ? `?status=${encodeURIComponent(filter)}` : "";
             const [storiesRes, supportRes, companiesRes] = await Promise.all([
-                fetch(`/api/stories${qs}`, { credentials: "include" }),
-                fetch("/api/support", { credentials: "include" }),
-                fetch("/api/companies", { credentials: "include" }),
+                fetch(`/api/v1/stories${qs}`, { credentials: "include" }),
+                fetch("/api/v1/support", { credentials: "include" }),
+                fetch("/api/v1/companies", { credentials: "include" }),
             ]);
             if (storiesRes.ok) {
                 const sData = await storiesRes.json();
@@ -117,7 +120,7 @@ export default function SupportPortalPage() {
         let active = true;
         (async () => {
             try {
-                const res = await fetch("/api/auth/me", { credentials: "include" });
+                const res = await fetch("/api/v1/auth/me", { credentials: "include" });
                 if (res.ok && active) {
                     const data = await res.json();
                     setStaff(data.staff);
@@ -142,7 +145,7 @@ export default function SupportPortalPage() {
         setLoginError("");
         setLoggingIn(true);
         try {
-            const res = await fetch("/api/auth/login", {
+            const res = await fetch("/api/v1/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
@@ -163,7 +166,7 @@ export default function SupportPortalPage() {
     };
 
     const handleLogout = async () => {
-        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+        await fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" });
         setStaff(null);
         setStories([]);
     };
@@ -173,7 +176,7 @@ export default function SupportPortalPage() {
         updates: { status?: string; referredSupportId?: string; moderationStatus?: string; contacted?: boolean },
     ) => {
         setActionMessage("");
-        const res = await fetch(`/api/stories/${storyId}`, {
+        const res = await fetch(`/api/v1/stories/${storyId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
@@ -191,7 +194,7 @@ export default function SupportPortalPage() {
     const handleCreateCompany = async (e: FormEvent) => {
         e.preventDefault();
         setActionMessage("");
-        const res = await fetch("/api/companies", {
+        const res = await fetch("/api/v1/companies", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
@@ -217,7 +220,7 @@ export default function SupportPortalPage() {
     };
 
     const handleVerifyCompany = async (id: string) => {
-        const res = await fetch(`/api/companies/${id}/verify`, {
+        const res = await fetch(`/api/v1/companies/${id}/verify`, {
             method: "PATCH",
             credentials: "include",
         });
@@ -230,7 +233,7 @@ export default function SupportPortalPage() {
     const handleCreateService = async (e: FormEvent) => {
         e.preventDefault();
         setActionMessage("");
-        const res = await fetch("/api/support", {
+        const res = await fetch("/api/v1/support", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
@@ -262,7 +265,7 @@ export default function SupportPortalPage() {
         return (
             <main className="decoy-screen">
                 <div className="report-card" style={{ maxWidth: "420px", textAlign: "center" }}>
-                    <p>Checking session...</p>
+                    <p>በመፈተሽ ላይ...</p>
                 </div>
             </main>
         );
@@ -272,28 +275,28 @@ export default function SupportPortalPage() {
         return (
             <main className="decoy-screen">
                 <div className="report-card" style={{ maxWidth: "430px", width: "100%" }}>
-                    <div className="eyebrow">Kena Support Portal</div>
-                    <h1 className="page-title" style={{ fontSize: "1.65rem" }}>Support Staff Sign In</h1>
+                    <div className="eyebrow">የቀና የባለሙያ መግቢያ</div>
+                    <h1 className="page-title" style={{ fontSize: "1.65rem" }}>የድጋፍ ባለሙያ መግቢያ</h1>
                     <p className="page-subtitle" style={{ marginBottom: "20px" }}>
-                        Sign in with your authorized staff or admin account to review confidential reports.
+                        ሚስጥራዊ ጥቆማዎችን ለመመልከት በተፈቀደለት የባለሙያ መለያ ይግቡ።
                     </p>
 
                     <form onSubmit={handleLogin}>
                         <div className="form-group">
-                            <label htmlFor="staff-email">Email</label>
+                            <label htmlFor="staff-email">ኢሜይል</label>
                             <input
                                 id="staff-email"
                                 className="form-control"
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="staff@kena.org"
+                                placeholder="admin@kena.org"
                                 required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label htmlFor="staff-password">Password</label>
+                            <label htmlFor="staff-password">የይለፍ ቃል</label>
                             <input
                                 id="staff-password"
                                 className="form-control"
@@ -309,10 +312,10 @@ export default function SupportPortalPage() {
 
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", marginTop: "12px" }}>
                             <Link href="/" style={{ textDecoration: "underline", color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-                                ← Back to site
+                                ← ወደ ዋና ገጽ
                             </Link>
                             <button type="submit" className="primary-btn" disabled={loggingIn}>
-                                {loggingIn ? "Signing in..." : "Sign In"}
+                                {loggingIn ? "በመግባት ላይ..." : "ግባ"}
                             </button>
                         </div>
                     </form>
@@ -325,23 +328,100 @@ export default function SupportPortalPage() {
         <div className="app-shell">
             <header className="topbar">
                 <div className="brand">
-                    <div className="brand-circle">K</div>
+                    <div className="brand-circle">ቀ</div>
                     <div className="brand-text">
-                        <h1>Kena Support Portal</h1>
-                        <span>{staff.displayName} ({staff.role})</span>
+                        <h1>የቀና ድጋፍ ማዕከል</h1>
+                        <span>{staff.displayName} ({staff.role === "admin" ? "አስተዳዳሪ" : "ባለሙያ"})</span>
                     </div>
                 </div>
-                <div className="topbar-actions">
-                    <Link href="/" className="secondary-btn">Public App</Link>
+                <div className="topbar-actions" style={{ position: "relative" }}>
+                    <button
+                        type="button"
+                        className="icon-btn"
+                        style={{ position: "relative" }}
+                        onClick={() => setNotifOpen((prev) => !prev)}
+                        aria-label="ማሳወቂያዎች"
+                        title="አዲስ ጥቆማዎች"
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                        {newReports.length > 0 && (
+                            <span
+                                style={{
+                                    position: "absolute",
+                                    top: "-4px",
+                                    right: "-4px",
+                                    background: "#c2413b",
+                                    color: "#fff",
+                                    fontSize: "0.7rem",
+                                    fontWeight: 700,
+                                    borderRadius: "999px",
+                                    minWidth: "18px",
+                                    height: "18px",
+                                    display: "grid",
+                                    placeItems: "center",
+                                    padding: "0 4px",
+                                }}
+                            >
+                                {newReports.length}
+                            </span>
+                        )}
+                    </button>
+
+                    {notifOpen && (
+                        <div
+                            style={{
+                                position: "absolute",
+                                top: "46px",
+                                right: "140px",
+                                width: "260px",
+                                background: "var(--bg-surface)",
+                                border: "1px solid var(--border-strong)",
+                                borderRadius: "12px",
+                                boxShadow: "var(--shadow-md)",
+                                padding: "12px",
+                                zIndex: 60,
+                            }}
+                        >
+                            <strong style={{ display: "block", marginBottom: "8px", fontSize: "0.88rem" }}>
+                                አዲስ ጥቆማዎች ({newReports.length})
+                            </strong>
+                            {newReports.length === 0 ? (
+                                <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>አዲስ ጥቆማ የለም።</p>
+                            ) : (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                                    {newReports.slice(0, 4).map((nr) => (
+                                        <button
+                                            key={nr.id}
+                                            type="button"
+                                            className="secondary-btn"
+                                            style={{ textAlign: "left", padding: "8px 10px", fontSize: "0.8rem" }}
+                                            onClick={() => {
+                                                setActiveTab("reports");
+                                                setStatusFilter("submitted");
+                                                setNotifOpen(false);
+                                            }}
+                                        >
+                                            {nr.description ? nr.description.slice(0, 40) : "የድምጽ ጥቆማ"}...
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    <Link href="/" className="secondary-btn">ዋና ገጽ</Link>
                     <button type="button" className="exit-btn" onClick={handleLogout}>
-                        Sign Out
+                        ውጣ
                     </button>
                 </div>
             </header>
 
             <div className="workspace">
                 <aside className="sidebar">
-                    <nav className="nav-list" aria-label="Admin navigation">
+                    <nav className="nav-list" aria-label="የአስተዳዳሪ ዝርዝር">
                         <button
                             type="button"
                             className={`nav-item ${activeTab === "reports" ? "active" : ""}`}
@@ -351,7 +431,7 @@ export default function SupportPortalPage() {
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
                             </svg>
-                            <span>Submitted Reports</span>
+                            <span>የቀረቡ ጥቆማዎች</span>
                         </button>
 
                         {staff.role === "admin" && (
@@ -364,7 +444,7 @@ export default function SupportPortalPage() {
                                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                                     <circle cx="12" cy="10" r="3" />
                                 </svg>
-                                <span>Services & Orgs</span>
+                                <span>ተቋማት እና አገልግሎቶች</span>
                             </button>
                         )}
                     </nav>
@@ -380,36 +460,42 @@ export default function SupportPortalPage() {
                             <polyline points="16 17 21 12 16 7" />
                             <line x1="21" y1="12" x2="9" y2="12" />
                         </svg>
-                        <span>Sign Out</span>
+                        <span>ውጣ</span>
                     </button>
                 </aside>
 
                 <main className="main-content">
                     <div className="admin-header">
                         <div>
-                            <div className="eyebrow">Confidential Case Queue</div>
+                            <div className="eyebrow">ሚስጥራዊ የጉዳይ መከታተያ</div>
                             <h2 className="page-title" style={{ marginBottom: "4px" }}>
-                                {activeTab === "services" ? "Organizations & Support Services" : "Submitted Reports"}
+                                {activeTab === "services" ? "ተቋማት እና የድጋፍ አገልግሎቶች" : "የቀረቡ ጥቆማዎች"}
                             </h2>
                             <p className="page-subtitle" style={{ marginBottom: 0 }}>
-                                Survivor contact info is only visible when explicit consent is given.
+                                የተጎጂዎች ስልክ ቁጥር የሚታየው ፈቃድ ከሰጡ ብቻ ነው።
                             </p>
                         </div>
                         <button type="button" className="secondary-btn" onClick={() => loadDashboard(statusFilter)}>
-                            Refresh
+                            አድስ
                         </button>
                     </div>
 
                 {activeTab === "reports" && (
                     <div className="filter-pills">
-                        {["all", "submitted", "under_review", "referred", "closed"].map((st) => (
+                        {[
+                            { key: "all", label: "ሁሉም" },
+                            { key: "submitted", label: "የቀረበ" },
+                            { key: "under_review", label: "በምርመራ ላይ" },
+                            { key: "referred", label: "ተላልፏል" },
+                            { key: "closed", label: "ተዘግቷል" },
+                        ].map((st) => (
                             <button
-                                key={st}
+                                key={st.key}
                                 type="button"
-                                className={`pill ${statusFilter === st ? "active" : ""}`}
-                                onClick={() => setStatusFilter(st)}
+                                className={`pill ${statusFilter === st.key ? "active" : ""}`}
+                                onClick={() => setStatusFilter(st.key)}
                             >
-                                {st === "all" ? "All" : st.replace("_", " ")}
+                                {st.label}
                             </button>
                         ))}
                     </div>
@@ -552,22 +638,22 @@ export default function SupportPortalPage() {
                         <table style={{ minWidth: "980px" }}>
                             <thead>
                                 <tr>
-                                    <th>Date / Time</th>
-                                    <th>Story</th>
-                                    <th>Location & Contact</th>
-                                    <th>Contacted / Called</th>
-                                    <th>Status</th>
-                                    <th>Refer Service</th>
+                                    <th>ቀን / ጊዜ</th>
+                                    <th>ታሪክ</th>
+                                    <th>አካባቢ እና ስልክ</th>
+                                    <th>ተደውሏል?</th>
+                                    <th>ሁኔታ</th>
+                                    <th>ወደ አገልግሎት አስተላልፍ</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {loadingData ? (
                                     <tr>
-                                        <td colSpan={6}>Loading reports...</td>
+                                        <td colSpan={6}>በመጫን ላይ...</td>
                                     </tr>
                                 ) : stories.length === 0 ? (
                                     <tr>
-                                        <td colSpan={6}>No reports found for this filter.</td>
+                                        <td colSpan={6}>ምንም ጥቆማ አልተገኘም።</td>
                                     </tr>
                                 ) : (
                                     stories.map((s) => (
@@ -589,19 +675,19 @@ export default function SupportPortalPage() {
                                                 )}
                                             </td>
                                             <td style={{ fontSize: "0.85rem" }}>
-                                                <div><strong>Location:</strong> {s.survivor_location || "Hidden / Not shared"}</div>
+                                                <div><strong>አካባቢ:</strong> {s.survivor_location || "አልተገለጸም"}</div>
                                                 <div style={{ marginTop: "4px", display: "flex", flexWrap: "wrap", gap: "6px" }}>
                                                     <span className="status-pill">
-                                                        Phone consent: {s.consent_given && s.safe_to_contact ? "Yes" : "No"}
+                                                        የስልክ ፈቃድ: {s.consent_given && s.safe_to_contact ? "አዎ" : "አይ"}
                                                     </span>
                                                     <span className="status-pill">
-                                                        Preferred: {s.preferred_contact_method || "none"}
+                                                        ምርጫ: {s.preferred_contact_method || "የለም"}
                                                     </span>
                                                 </div>
                                                 <div style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
                                                     {s.safe_to_contact && s.survivor_phone
-                                                        ? `Phone: ${s.survivor_phone}`
-                                                        : "No callback requested"}
+                                                        ? `ስልክ: ${s.survivor_phone}`
+                                                        : "ስልክ አልተሰጠም"}
                                                 </div>
                                             </td>
                                             <td style={{ whiteSpace: "nowrap" }}>
@@ -611,7 +697,7 @@ export default function SupportPortalPage() {
                                                     style={{ padding: "6px 12px", fontSize: "0.82rem" }}
                                                     onClick={() => handleUpdateStory(s.id, { contacted: !s.contacted })}
                                                 >
-                                                    {s.contacted ? "Called ✓" : "Mark Called"}
+                                                    {s.contacted ? "ተደውሏል ✓" : "ተደውሏል በል"}
                                                 </button>
                                                 {s.contacted_at && (
                                                     <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)", marginTop: "4px" }}>
@@ -625,10 +711,10 @@ export default function SupportPortalPage() {
                                                     value={s.status}
                                                     onChange={(e) => handleUpdateStory(s.id, { status: e.target.value })}
                                                 >
-                                                    <option value="submitted">submitted</option>
-                                                    <option value="under_review">under_review</option>
-                                                    <option value="referred">referred</option>
-                                                    <option value="closed">closed</option>
+                                                    <option value="submitted">የቀረበ</option>
+                                                    <option value="under_review">በምርመራ ላይ</option>
+                                                    <option value="referred">ተላልፏል</option>
+                                                    <option value="closed">ተዘግቷል</option>
                                                 </select>
                                             </td>
                                             <td>
@@ -644,10 +730,10 @@ export default function SupportPortalPage() {
                                                         }
                                                     }}
                                                 >
-                                                    <option value="">Select support...</option>
+                                                    <option value="">አገልግሎት ይምረጡ...</option>
                                                     {services.map((sp) => (
                                                         <option key={sp.id} value={sp.id}>
-                                                            {sp.name_en} ({sp.city})
+                                                            {sp.name_am || sp.name_en} ({sp.city})
                                                         </option>
                                                     ))}
                                                 </select>

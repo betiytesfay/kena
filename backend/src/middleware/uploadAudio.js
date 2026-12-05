@@ -28,7 +28,8 @@ const storage = multer.diskStorage({
 });
 
 function fileFilter(_req, file, cb) {
-    if (ALLOWED_AUDIO_MIMES.has(file.mimetype)) {
+    const baseMime = (file.mimetype || '').split(';')[0].trim().toLowerCase();
+    if (ALLOWED_AUDIO_MIMES.has(baseMime) || baseMime.startsWith('audio/')) {
         cb(null, true);
     } else {
         const err = new Error('Unsupported audio format. Allowed: webm, ogg, mp3, mp4, wav, aac.');
