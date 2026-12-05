@@ -146,6 +146,7 @@ export const translations: Record<
 
 export const pageText = {
     am: {
+        decoyHeader: "ቀና የቡና አዘገጃጀት",
         decoyTitle: "ቡና አፈላል።",
         decoyEnter: "እዚህ ይጫኑ",
         storyEyebrow: "እርስዎ ብቻ አይደሉም",
@@ -197,6 +198,7 @@ export const pageText = {
         callbackConsentRequired: "ስልክ ቁጥር ካስገቡ በስልክ እንዲያነጋግሩዎት መፍቀድ አለብዎት።",
     },
     om: {
+        decoyHeader: "Qophii Bunaa Gaarii",
         decoyTitle: "Qophii Buna",
         decoyEnter: "As tuqi",
         storyEyebrow: "Kophaa keessan miti",
@@ -248,6 +250,7 @@ export const pageText = {
         callbackConsentRequired: "Lakkoofsa bilbilaa yoo galchitan, bilbilaan akka isin qunnamaniif hayyamuu qabdu.",
     },
     ti: {
+        decoyHeader: "ጽቡቕ ኣዘገጃጀት ቡን",
         decoyTitle: "ምድላው ቡን",
         decoyEnter: "ኣብዚ ጠውቑ",
         storyEyebrow: "በይንኹም ኣይኮንኩምን",
@@ -299,6 +302,7 @@ export const pageText = {
         callbackConsentRequired: "ቁጽሪ ስልኪ እንተኣእቲኹም፣ ብስልኪ ክረኽቡኹም ክትፈቕዱ ኣለኩም።",
     },
     so: {
+        decoyHeader: "Diyaarinta Bunka Wanaagsan",
         decoyTitle: "Diyaarinta Bunka",
         decoyEnter: "Halkan taabo",
         storyEyebrow: "Keligaa ma tihid",

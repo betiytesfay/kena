@@ -29,6 +29,7 @@ export default function DecoyScreen({ onEnter, lang, onLanguageChange }: DecoySc
                     onClick={onEnter}
                     aria-label={pageText[lang].decoyTitle}
                 >
+                    <h1 className="decoy-header">{pageText[lang].decoyHeader}</h1>
                     <div className="jebena-wrap">
                         <svg
                             viewBox="0 0 200 230"
