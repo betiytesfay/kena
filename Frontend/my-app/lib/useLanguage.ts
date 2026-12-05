@@ -36,6 +36,7 @@ export function usePreferredLanguage() {
 
     const setLanguage = useCallback((next: LangCode) => {
         window.localStorage.setItem(STORAGE_KEY, next);
+        document.cookie = `${STORAGE_KEY}=${next}; path=/; max-age=31536000; samesite=lax`;
         window.dispatchEvent(new Event(CHANGE_EVENT));
     }, []);
 
