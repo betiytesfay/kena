@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { LangCode, pageText, translations } from "@/data/appData";
 
 interface DecoyScreenProps {
@@ -62,6 +63,9 @@ export default function DecoyScreen({ onEnter, lang, onLanguageChange }: DecoySc
                 <button type="button" className="primary-btn decoy-enter-btn" onClick={onEnter}>
                     {pageText[lang].decoyEnter}
                 </button>
+                <Link className="decoy-examiner-link" href="/admin">
+                    {pageText[lang].examinerAccess}
+                </Link>
             </div>
         </section>
     );

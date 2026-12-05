@@ -144,6 +144,18 @@ button {
   min-width: 190px;
 }
 
+.decoy-examiner-link {
+  margin-top: -10px;
+  color: #746d61;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.decoy-examiner-link:hover {
+  color: #2b241d;
+}
+
 /* ================================
    2. APP SHELL
    ================================ */
