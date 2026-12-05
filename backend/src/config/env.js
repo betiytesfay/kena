@@ -11,6 +11,8 @@ const env = {
     corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:3000',
     adminApiKey: process.env.ADMIN_API_KEY || '',
     staffApiKey: process.env.STAFF_API_KEY || '',
+    addisApiKey: process.env.ADDIS_API_KEY || '',
+    chapaSecretKey: process.env.CHAPA_SECRET_KEY || '',
     maxAudioSizeMb: Number(process.env.MAX_AUDIO_SIZE_MB) || 15,
 };
 

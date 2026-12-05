@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import DecoyScreen from "@/components/DecoyScreen";
 import ReportView from "@/components/ReportView";
+import ChatWidget from "@/components/ChatWidget";
 import { HomeView, PlacesView, StoriesView } from "@/components/AppViews";
 import { LangCode, translations, ViewName } from "@/data/appData";
 
@@ -50,8 +52,68 @@ export default function Page() {
   const [activeView, setActiveView] = useState<ViewName>("report");
   const [lang, setLang] = useState<LangCode>("am");
   const [darkTheme, setDarkTheme] = useState(false);
+  const [fundModalOpen, setFundModalOpen] = useState(false);
+  const [fundAmount, setFundAmount] = useState("500");
+  const [fundEmail, setFundEmail] = useState("");
+  const [fundLoading, setFundLoading] = useState(false);
+  const [fundError, setFundError] = useState("");
+  const [fundSubmitted, setFundSubmitted] = useState(false);
 
   const t = translations[lang];
+
+  const staffLabel: Record<LangCode, string> = {
+    am: "የባለሙያ መግቢያ",
+    om: "Seensa Hojjettootaa",
+    ti: "መእተዊ ሰራሕተኛታት",
+    so: "Gelitaanka Shaqaalaha",
+  };
+
+  const fundText: Record<
+    LangCode,
+    { btn: string; title: string; desc: string; amount: string; submit: (a: string) => string; thanks: (a: string) => string; close: string; etb: string }
+  > = {
+    am: {
+      btn: "ይደግፉን",
+      title: "ቀናን ይደግፉ",
+      desc: "እያንዳንዱ ድጋፍ 24/7 የስልክ መስመሮችን፣ ደህንነቱ የተጠበቀ መጠለያን እና ነፃ የሕግ አገልግሎትን ለማስቀጠል ይረዳል።",
+      amount: "መጠን (ብር)",
+      submit: (a) => `በ${a} ብር ይደግፉ`,
+      thanks: (a) => `ለ${a} ብር ድጋፍዎ እናመሰግናለን! ድጋፍዎ ለሴቶች መጠለያ እና የሕግ እርዳታ ይውላል።`,
+      close: "ዝጋ",
+      etb: "ብር",
+    },
+    om: {
+      btn: "Nu Deeggaraa",
+      title: "Kena Deeggaraa",
+      desc: "Deeggarsi hundi sarara bilbilaa 24/7, iddoo eegumsaa fi gargaarsa seeraa bilisaa itti fufsiisuuf gargaara.",
+      amount: "Hanga (Birrii)",
+      submit: (a) => `Birrii ${a}tiin deeggaraa`,
+      thanks: (a) => `Deeggarsa Birrii ${a} keessaniif galatoomaa!`,
+      close: "Cufi",
+      etb: "Birrii",
+    },
+    ti: {
+      btn: "ደግፉና",
+      title: "ንቀና ደግፉ",
+      desc: "ነፍሲ ወከፍ ደገፍ 24/7 መስመር ስልኪ፣ ውሑስ መዕቆቢን ነጻ ሕጋዊ ሓገዝን ንምቕጻል ይሕግዝ።",
+      amount: "መጠን (ብር)",
+      submit: (a) => `ብ${a} ብር ደግፉ`,
+      thanks: (a) => `ንናይ ${a} ብር ደገፍኩም ነመስግን!`,
+      close: "ዕጸው",
+      etb: "ብር",
+    },
+    so: {
+      btn: "Na Taageer",
+      title: "Taageer Kena",
+      desc: "Tabaruc kasta wuxuu caawiyaa sii wadista khadka 24/7, hoyga nabdoon, iyo kaalmada sharciga ee bilaashka ah.",
+      amount: "Qaddarka (Birr)",
+      submit: (a) => `Ku taageer ${a} Birr`,
+      thanks: (a) => `Waad ku mahadsan tahay taageeradaada ${a} Birr!`,
+      close: "Xir",
+      etb: "Birr",
+    },
+  };
+  const ft = fundText[lang];
 
   const handleLanguageChange = (nextLang: LangCode) => {
     setLang(nextLang);
@@ -68,6 +130,25 @@ export default function Page() {
     const savedLang = window.localStorage.getItem("kena-language");
     if (savedLang && ["am", "om", "ti", "so"].includes(savedLang)) {
       setLang(savedLang as LangCode);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const txRef = params.get("tx_ref");
+    if (txRef) {
+      fetch(`/api/donations/verify/${encodeURIComponent(txRef)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.verified) {
+            setFundAmount(String(data.donation?.amount_etb || "500"));
+            setFundSubmitted(true);
+            setIsDecoy(false);
+            setFundModalOpen(true);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          window.history.replaceState({}, "", window.location.pathname);
+        });
     }
   }, []);
 
@@ -112,6 +193,17 @@ export default function Page() {
         </div>
 
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="primary-btn fund-us-btn"
+            onClick={() => {
+              setFundSubmitted(false);
+              setFundModalOpen(true);
+            }}
+          >
+            {ft.btn}
+          </button>
+
           <select
             className="lang-select"
             value={lang}
@@ -154,7 +246,7 @@ export default function Page() {
               <button
                 key={view}
                 type="button"
-                className={`nav-item ${activeView === view ? "active" : ""} ${view === "report" ? "nav-primary" : ""} ${view === "stories" ? "nav-history" : ""}`}
+                className={`nav-item ${activeView === view ? "active" : ""} ${view === "stories" ? "nav-history" : ""}`}
                 onClick={() => setActiveView(view)}
               >
                 <NavigationIcon icon={icon} />
@@ -162,6 +254,17 @@ export default function Page() {
               </button>
             ))}
           </nav>
+          <Link
+            href="/support"
+            className="nav-item"
+            style={{ borderTop: "1px solid var(--border)", paddingTop: "14px", textDecoration: "none", borderRadius: 0 }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>{staffLabel[lang]}</span>
+          </Link>
         </aside>
 
         <main className="main-content">
@@ -184,6 +287,109 @@ export default function Page() {
           </button>
         ))}
       </nav>
+
+      {fundModalOpen && (
+        <div className="modal-backdrop" onClick={() => setFundModalOpen(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-top">
+              <h3 style={{ fontSize: "1.15rem" }}>{ft.title}</h3>
+              <button type="button" className="icon-btn" onClick={() => setFundModalOpen(false)}>
+                ✕
+              </button>
+            </div>
+            {fundSubmitted ? (
+              <div style={{ textAlign: "center", padding: "12px 0" }}>
+                <p style={{ marginBottom: "14px", fontWeight: 600 }}>{ft.thanks(fundAmount)}</p>
+                <button type="button" className="primary-btn" onClick={() => setFundModalOpen(false)}>
+                  {ft.close}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", marginBottom: "14px" }}>
+                  {ft.desc}
+                </p>
+                <div className="filter-pills" style={{ marginBottom: "14px" }}>
+                  {["100", "500", "1000", "2500"].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      className={`pill ${fundAmount === amt ? "active" : ""}`}
+                      onClick={() => setFundAmount(amt)}
+                    >
+                      {amt} {ft.etb}
+                    </button>
+                  ))}
+                </div>
+                <div className="form-group">
+                  <label htmlFor="fund-custom-amount">{ft.amount}</label>
+                  <input
+                    id="fund-custom-amount"
+                    className="form-control"
+                    type="number"
+                    min="10"
+                    value={fundAmount}
+                    onChange={(e) => setFundAmount(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="fund-email">
+                    {lang === "am" ? "ኢሜይል (አማራጭ)" : lang === "om" ? "Imeelii (Filannoo)" : lang === "ti" ? "ኢመይል (ኣማራጺ)" : "Iimayl (Ikhtiyaari)"}
+                  </label>
+                  <input
+                    id="fund-email"
+                    className="form-control"
+                    type="email"
+                    value={fundEmail}
+                    onChange={(e) => setFundEmail(e.target.value)}
+                    placeholder="supporter@example.com"
+                  />
+                </div>
+                {fundError && <div className="error-banner" role="alert">{fundError}</div>}
+                <button
+                  type="button"
+                  className="primary-btn"
+                  style={{ width: "100%" }}
+                  disabled={fundLoading}
+                  onClick={async () => {
+                    setFundError("");
+                    setFundLoading(true);
+                    try {
+                      const res = await fetch("/api/donations", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          amountEtb: Number(fundAmount),
+                          email: fundEmail.trim() || undefined,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (res.ok && data?.checkoutUrl) {
+                        window.location.href = data.checkoutUrl;
+                        return;
+                      }
+                      setFundError(
+                        typeof data?.error === "string"
+                          ? data.error
+                          : lang === "am"
+                          ? "ክፍያውን ማስጀመር አልተቻለም።"
+                          : "Could not initialize payment.",
+                      );
+                    } catch {
+                      setFundError(lang === "am" ? "ክፍያውን ማስጀመር አልተቻለም።" : "Could not initialize payment.");
+                    } finally {
+                      setFundLoading(false);
+                    }
+                  }}
+                >
+                  {fundLoading ? "..." : ft.submit(fundAmount)}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      <ChatWidget lang={lang} />
     </div>
   );
 }

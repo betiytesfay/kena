@@ -1,0 +1,7 @@
+BEGIN;
+
+ALTER TABLE donation
+    ADD COLUMN IF NOT EXISTS tx_ref TEXT UNIQUE,
+    ADD COLUMN IF NOT EXISTS checkout_url TEXT;
+
+COMMIT;

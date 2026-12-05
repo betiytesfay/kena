@@ -10,6 +10,25 @@ const CONTACT_METHODS = ['none', 'in_app_chat', 'phone', 'sms', 'whatsapp'];
 const MODERATION_STATUSES = ['pending', 'approved', 'rejected'];
 const LANGUAGES = ['am', 'en', 'om', 'ti', 'so'];
 
+const BLOCKED_COMMENT_TERMS = [
+    'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'slut', 'whore',
+    'idiot', 'stupid', 'dumb', 'liar', 'fake', 'shut up', 'kill yourself',
+    'die', 'worthless', 'ugly', 'shame on you', 'you deserved it',
+    'ውሸታም', 'ደደብ', 'ባለጌ', 'ዝም በይ', 'ዝም በል', 'አትዋሺ', 'ብልግና', 'ሞኝ',
+];
+
+function containsBlockedWords(text) {
+    if (!text || typeof text !== 'string') return false;
+    const lower = text.toLowerCase();
+    return BLOCKED_COMMENT_TERMS.some((term) => {
+        if (/^[a-z\s]+$/.test(term)) {
+            const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(`\\b${escaped}\\b`, 'i').test(lower);
+        }
+        return lower.includes(term);
+    });
+}
+
 function isValidUuid(value) {
     return typeof value === 'string' && UUID_REGEX.test(value);
 }
@@ -41,4 +60,5 @@ module.exports = {
     isValidUuid,
     normalizeEthiopianPhone,
     isOneOf,
+    containsBlockedWords,
 };

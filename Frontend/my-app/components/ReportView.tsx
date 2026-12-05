@@ -1,11 +1,82 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { LangCode, pageText, ViewName } from "@/data/appData";
 
 interface ReportViewProps {
     lang: LangCode;
     onNavigate: (view: ViewName) => void;
+}
+
+function encodeWav(buffer: AudioBuffer): Blob {
+    const numChannels = 1;
+    const sampleRate = buffer.sampleRate;
+    const samples = buffer.getChannelData(0);
+    const dataLength = samples.length * 2;
+    const arrayBuffer = new ArrayBuffer(44 + dataLength);
+    const view = new DataView(arrayBuffer);
+
+    const writeStr = (offset: number, str: string) => {
+        for (let i = 0; i < str.length; i += 1) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+        }
+    };
+
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + dataLength, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numChannels * 2, true);
+    view.setUint16(32, numChannels * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, dataLength, true);
+
+    let offset = 44;
+    for (let i = 0; i < samples.length; i += 1) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+    }
+
+    return new Blob([arrayBuffer], { type: "audio/wav" });
+}
+
+async function disguiseVoiceBlob(rawBlob: Blob): Promise<Blob> {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return rawBlob;
+
+    const ctx = new AudioCtx();
+    try {
+        const arrayBuf = await rawBlob.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        const rate = 0.8;
+        const outLength = Math.ceil(decoded.length / rate);
+        const offline = new OfflineAudioContext(1, outLength, decoded.sampleRate);
+
+        const source = offline.createBufferSource();
+        source.buffer = decoded;
+        source.playbackRate.value = rate;
+
+        const filter = offline.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 2800;
+
+        source.connect(filter);
+        filter.connect(offline.destination);
+        source.start(0);
+
+        const rendered = await offline.startRendering();
+        return encodeWav(rendered);
+    } catch {
+        return rawBlob;
+    } finally {
+        await ctx.close().catch(() => {});
+    }
 }
 
 export default function ReportView({ lang, onNavigate }: ReportViewProps) {
@@ -21,6 +92,92 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
     const [error, setError] = useState("");
     const [submitted, setSubmitted] = useState(false);
 
+    const [recordingState, setRecordingState] = useState<"idle" | "recording" | "recorded">("idle");
+    const [seconds, setSeconds] = useState(0);
+    const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+    const [rawAudioBlob, setRawAudioBlob] = useState<Blob | null>(null);
+    const [disguiseVoice, setDisguiseVoice] = useState(true);
+    const [audioUrl, setAudioUrl] = useState<string | null>(null);
+    const [micError, setMicError] = useState("");
+
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const chunksRef = useRef<Blob[]>([]);
+    const streamRef = useRef<MediaStream | null>(null);
+
+    useEffect(() => {
+        if (recordingState !== "recording") return;
+        const timer = setInterval(() => setSeconds((prev) => prev + 1), 1000);
+        return () => clearInterval(timer);
+    }, [recordingState]);
+
+    useEffect(() => {
+        return () => {
+            if (audioUrl) URL.revokeObjectURL(audioUrl);
+            streamRef.current?.getTracks().forEach((t) => t.stop());
+        };
+    }, [audioUrl]);
+
+    const formatTime = (s: number) =>
+        `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+    const startRecording = async () => {
+        setMicError("");
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setMicError(lang === "am" ? "ይህ ብራውዘር ድምጽ መቅዳትን አይደግፍም።" : "Voice recording is not supported.");
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            streamRef.current = stream;
+            const recorder = new MediaRecorder(stream);
+            chunksRef.current = [];
+            recorder.ondataavailable = (e) => {
+                if (e.data.size > 0) chunksRef.current.push(e.data);
+            };
+            recorder.onstop = async () => {
+                const rawBlob = new Blob(chunksRef.current, { type: "audio/webm" });
+                setRawAudioBlob(rawBlob);
+                const finalBlob = disguiseVoice ? await disguiseVoiceBlob(rawBlob) : rawBlob;
+                const url = URL.createObjectURL(finalBlob);
+                setAudioBlob(finalBlob);
+                setAudioUrl(url);
+                setRecordingState("recorded");
+                stream.getTracks().forEach((t) => t.stop());
+            };
+            mediaRecorderRef.current = recorder;
+            recorder.start();
+            setSeconds(0);
+            setRecordingState("recording");
+        } catch {
+            setMicError(lang === "am" ? "የማይክሮፎን ፈቃድ አልተሰጠም።" : "Microphone permission denied.");
+        }
+    };
+
+    const stopRecording = () => {
+        if (mediaRecorderRef.current && recordingState === "recording") {
+            mediaRecorderRef.current.stop();
+        }
+    };
+
+    const clearRecording = () => {
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        setAudioUrl(null);
+        setAudioBlob(null);
+        setRawAudioBlob(null);
+        setSeconds(0);
+        setRecordingState("idle");
+    };
+
+    const toggleDisguiseVoice = async (checked: boolean) => {
+        setDisguiseVoice(checked);
+        if (recordingState === "recorded" && rawAudioBlob) {
+            if (audioUrl) URL.revokeObjectURL(audioUrl);
+            const nextBlob = checked ? await disguiseVoiceBlob(rawAudioBlob) : rawAudioBlob;
+            setAudioBlob(nextBlob);
+            setAudioUrl(URL.createObjectURL(nextBlob));
+        }
+    };
+
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setError("");
@@ -33,25 +190,35 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
             setError(c.callbackConsentRequired);
             return;
         }
+        if (!audioBlob && story.trim().length < 10) {
+            setError(c.reportError);
+            return;
+        }
 
         setSubmitting(true);
         try {
+            const formData = new FormData();
+            formData.append("city", city.trim());
+            formData.append("story", story.trim());
+            formData.append("timeAmount", String(Number(timeAmount)));
+            formData.append("timeUnit", timeUnit);
+            if (phone.trim()) formData.append("phone", phone.trim());
+            formData.append("reviewConsent", String(reviewConsent));
+            formData.append("callbackConsent", String(phone.trim() ? callbackConsent : false));
+            formData.append("language", lang);
+            if (audioBlob) {
+                const filename = audioBlob.type === "audio/wav" ? "voice-report.wav" : "voice-report.webm";
+                formData.append("audio", audioBlob, filename);
+                formData.append("audioDurationSeconds", String(Math.max(seconds, 1)));
+            }
+
             const response = await fetch("/api/reports", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    city: city.trim(),
-                    story: story.trim(),
-                    timeAmount: Number(timeAmount),
-                    timeUnit,
-                    phone: phone.trim() || null,
-                    reviewConsent,
-                    callbackConsent: phone.trim() ? callbackConsent : false,
-                    language: lang,
-                }),
+                body: formData,
             });
 
             if (!response.ok) throw new Error("Report submission failed");
+            clearRecording();
             setSubmitted(true);
         } catch {
             setError(c.reportError);
@@ -104,16 +271,89 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
 
                 <div className="form-group">
                     <label htmlFor="report-story">{c.storyLabel}</label>
-                    <textarea
-                        id="report-story"
-                        className="report-textarea"
-                        maxLength={5000}
-                        minLength={10}
-                        value={story}
-                        onChange={(event) => setStory(event.target.value)}
-                        placeholder={c.storyPlaceholder}
-                        required
-                    />
+                    <div className="story-voice-row">
+                        <textarea
+                            id="report-story"
+                            className="report-textarea"
+                            maxLength={5000}
+                            value={story}
+                            onChange={(event) => setStory(event.target.value)}
+                            placeholder={c.storyPlaceholder}
+                            required={!audioBlob}
+                        />
+                        <div className={`recorder-box recorder-side ${recordingState === "recording" ? "recording" : ""}`}>
+                            {micError && <div className="error-banner" style={{ marginBottom: 0 }}>{micError}</div>}
+                            {recordingState === "idle" && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="mic-circle-btn"
+                                        onClick={startRecording}
+                                        aria-label={lang === "am" ? "ድምጽ ቅዳ" : "Record voice"}
+                                    >
+                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                                            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                            <line x1="12" y1="19" x2="12" y2="23" />
+                                            <line x1="8" y1="23" x2="16" y2="23" />
+                                        </svg>
+                                    </button>
+                                    <span style={{ fontSize: "0.84rem", fontWeight: 600 }}>
+                                        {lang === "am"
+                                            ? "በድምጽ ይቅዱ"
+                                            : lang === "om"
+                                            ? "Sagalee waraabi"
+                                            : lang === "ti"
+                                            ? "ድምጺ ቅዳሕ"
+                                            : "Cod duub"}
+                                    </span>
+                                </>
+                            )}
+                            {recordingState === "recording" && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="mic-circle-btn stop"
+                                        onClick={stopRecording}
+                                        aria-label={lang === "am" ? "አቁም" : "Stop"}
+                                    >
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                            <rect x="6" y="6" width="12" height="12" rx="2" />
+                                        </svg>
+                                    </button>
+                                    <div className="timer-badge">{formatTime(seconds)}</div>
+                                    <span style={{ fontSize: "0.8rem" }}>
+                                        {lang === "am" ? "በመቅዳት ላይ..." : "Recording..."}
+                                    </span>
+                                </>
+                            )}
+                            {recordingState === "recorded" && audioUrl && (
+                                <>
+                                    <div className="timer-badge">{formatTime(seconds)}</div>
+                                    <audio controls src={audioUrl} style={{ width: "100%", maxWidth: "220px" }} />
+                                    <button type="button" className="secondary-btn" onClick={clearRecording}>
+                                        {lang === "am" ? "እንደገና ቅዳ" : lang === "om" ? "Irra deebi'i" : lang === "ti" ? "እንደገና ቅዳሕ" : "Dib u duub"}
+                                    </button>
+                                </>
+                            )}
+                            <label className="checkbox-row" style={{ fontSize: "0.78rem", marginTop: "6px" }}>
+                                <input
+                                    type="checkbox"
+                                    checked={disguiseVoice}
+                                    onChange={(e) => toggleDisguiseVoice(e.target.checked)}
+                                />
+                                <span>
+                                    {lang === "am"
+                                        ? "ድምጽ ቀይር (እንዳይታወቅ)"
+                                        : lang === "om"
+                                        ? "Sagalee jijjiiri"
+                                        : lang === "ti"
+                                        ? "ድምጺ ቀይር"
+                                        : "Beddel codka"}
+                                </span>
+                            </label>
+                        </div>
+                    </div>
                 </div>
 
                 <fieldset className="time-fieldset">

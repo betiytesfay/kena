@@ -135,7 +135,9 @@ CREATE TABLE story (
     id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     survivor_id                 UUID NOT NULL REFERENCES survivor(id) ON DELETE CASCADE,
     incident_date               DATE,
-    violence_type               violence_type_enum NOT NULL,
+    violence_type               violence_type_enum,
+    custom_category             TEXT,
+    title                       TEXT,
     description_encrypted       BYTEA,
     audio_url                   TEXT,
     audio_duration_seconds      INTEGER CHECK (audio_duration_seconds IS NULL OR audio_duration_seconds > 0),
@@ -144,8 +146,11 @@ CREATE TABLE story (
     status                      story_status_enum NOT NULL DEFAULT 'submitted',
     is_public_story             BOOLEAN NOT NULL DEFAULT FALSE,
     moderation_status           moderation_status_enum NOT NULL DEFAULT 'pending',
+    likes_count                 INTEGER NOT NULL DEFAULT 0 CHECK (likes_count >= 0),
     assigned_staff              UUID,
     referred_support_id         UUID REFERENCES support(id) ON DELETE SET NULL,
+    contacted                   BOOLEAN NOT NULL DEFAULT FALSE,
+    contacted_at                TIMESTAMPTZ,
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -167,6 +172,26 @@ CREATE INDEX idx_story_survivor_id ON story(survivor_id);
 CREATE INDEX idx_support_company_contact_id ON support(company_contact_id);
 CREATE INDEX idx_support_active_region_type ON support(is_active, region, service_type);
 CREATE INDEX idx_story_public_approved ON story(is_public_story, moderation_status);
+
+CREATE TABLE story_comment (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    story_id        UUID NOT NULL REFERENCES story(id) ON DELETE CASCADE,
+    author_label    TEXT NOT NULL DEFAULT 'ስም ያልተገለጸ',
+    comment_text    TEXT NOT NULL CHECK (char_length(trim(comment_text)) BETWEEN 1 AND 1000),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_story_comment_story_id ON story_comment(story_id, created_at);
+
+CREATE TABLE donation (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    amount_etb      INTEGER NOT NULL CHECK (amount_etb >= 10),
+    currency        TEXT NOT NULL DEFAULT 'ETB',
+    status          TEXT NOT NULL DEFAULT 'pledged' CHECK (status IN ('pledged', 'completed', 'failed')),
+    tx_ref          TEXT UNIQUE,
+    checkout_url    TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE OR REPLACE FUNCTION delete_survivor_data(p_survivor_id UUID)
 RETURNS BOOLEAN AS $$
