@@ -1,23 +1,7 @@
--- ============================================================================
--- Confidential GBV Reporting & Support Platform (Ethiopia)
--- PostgreSQL Database Schema
--- Encoding: UTF-8 (supports Amharic / Ge'ez script and English)
--- ============================================================================
-
--- Ensure client encoding is UTF-8 for Amharic text
 SET client_encoding = 'UTF8';
 
--- ============================================================================
--- 1. EXTENSIONS
--- ============================================================================
--- pgcrypto provides gen_random_uuid(), pgp_sym_encrypt(), and pgp_sym_decrypt().
--- Note: Encryption keys must NEVER be stored in the database; pass them from
--- the application's environment variable (e.g., process.env.ENCRYPTION_KEY).
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- ============================================================================
--- 2. CUSTOM ENUM TYPES
--- ============================================================================
 CREATE TYPE violence_type_enum AS ENUM (
     'physical',
     'sexual',
@@ -55,10 +39,20 @@ CREATE TYPE service_cost_enum AS ENUM (
     'paid'
 );
 
--- ============================================================================
--- 3. HELPER FUNCTIONS & TRIGGERS
--- ============================================================================
--- Automatically updates the updated_at column on row modification.
+CREATE TYPE contact_method_enum AS ENUM (
+    'none',
+    'in_app_chat',
+    'phone',
+    'sms',
+    'whatsapp'
+);
+
+CREATE TYPE moderation_status_enum AS ENUM (
+    'pending',
+    'approved',
+    'rejected'
+);
+
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -67,11 +61,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- ============================================================================
--- 4. CORE TABLES
--- ============================================================================
-
--- 4.1 company_contact: Verified partner organizations providing support services
 CREATE TABLE company_contact (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_name_am    TEXT NOT NULL,
@@ -92,7 +81,6 @@ CREATE TABLE company_contact (
     )
 );
 
--- 4.2 support: Support services offered by partner organizations (queried by AI assistant)
 CREATE TABLE support (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     company_contact_id      UUID NOT NULL REFERENCES company_contact(id) ON DELETE CASCADE,
@@ -119,14 +107,14 @@ CREATE TRIGGER trg_support_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION set_updated_at();
 
--- 4.3 survivor: Anonymous-by-default survivor profiles (no real name or email required)
 CREATE TABLE survivor (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    alias                   TEXT, -- Optional nickname; never store a real name
-    phone_encrypted         BYTEA, -- Encrypted with pgp_sym_encrypt(+251..., app_key); nullable
-    location_encrypted      BYTEA, -- Encrypted with pgp_sym_encrypt(location, app_key); nullable
-    preferred_language      TEXT NOT NULL DEFAULT 'am' CHECK (preferred_language IN ('am', 'en', 'om', 'ti', 'so')),
-    safe_to_contact         BOOLEAN NOT NULL DEFAULT FALSE,
+    alias                   TEXT,
+    phone_encrypted         BYTEA,
+    location_encrypted      BYTEA,
+    preferred_language          TEXT NOT NULL DEFAULT 'am' CHECK (preferred_language IN ('am', 'en', 'om', 'ti', 'so')),
+    preferred_contact_method    contact_method_enum NOT NULL DEFAULT 'none',
+    safe_to_contact             BOOLEAN NOT NULL DEFAULT FALSE,
     consent_given           BOOLEAN NOT NULL DEFAULT FALSE,
     consent_at              TIMESTAMPTZ,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -143,20 +131,27 @@ CREATE TRIGGER trg_survivor_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION set_updated_at();
 
--- 4.4 story: Confidential GBV incident reports (1 survivor : many stories)
 CREATE TABLE story (
     id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     survivor_id                 UUID NOT NULL REFERENCES survivor(id) ON DELETE CASCADE,
     incident_date               DATE,
     violence_type               violence_type_enum NOT NULL,
-    description_encrypted       BYTEA NOT NULL, -- Encrypted with pgp_sym_encrypt(description, app_key)
+    description_encrypted       BYTEA,
+    audio_url                   TEXT,
+    audio_duration_seconds      INTEGER CHECK (audio_duration_seconds IS NULL OR audio_duration_seconds > 0),
     perpetrator_relationship    TEXT,
     urgency                     urgency_level_enum NOT NULL DEFAULT 'medium',
     status                      story_status_enum NOT NULL DEFAULT 'submitted',
-    assigned_staff              UUID, -- Nullable UUID of assigned admin or support staff
+    is_public_story             BOOLEAN NOT NULL DEFAULT FALSE,
+    moderation_status           moderation_status_enum NOT NULL DEFAULT 'pending',
+    assigned_staff              UUID,
     referred_support_id         UUID REFERENCES support(id) ON DELETE SET NULL,
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_story_content CHECK (
+        description_encrypted IS NOT NULL OR audio_url IS NOT NULL
+    )
 );
 
 CREATE TRIGGER trg_story_updated_at
@@ -164,25 +159,15 @@ CREATE TRIGGER trg_story_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION set_updated_at();
 
--- ============================================================================
--- 5. INDEXES
--- ============================================================================
--- Required query performance indexes
 CREATE INDEX idx_story_status ON story(status);
 CREATE INDEX idx_story_urgency ON story(urgency);
 CREATE INDEX idx_support_region ON support(region);
 CREATE INDEX idx_support_service_type ON support(service_type);
-
--- Helpful foreign-key and AI-lookup indexes
 CREATE INDEX idx_story_survivor_id ON story(survivor_id);
 CREATE INDEX idx_support_company_contact_id ON support(company_contact_id);
 CREATE INDEX idx_support_active_region_type ON support(is_active, region, service_type);
+CREATE INDEX idx_story_public_approved ON story(is_public_story, moderation_status);
 
--- ============================================================================
--- 6. "DELETE MY DATA" FUNCTION (RIGHT TO ERASURE)
--- ============================================================================
--- Permanently removes a survivor and cascades to all associated stories.
--- Returns TRUE if a survivor record was found and deleted, FALSE otherwise.
 CREATE OR REPLACE FUNCTION delete_survivor_data(p_survivor_id UUID)
 RETURNS BOOLEAN AS $$
 DECLARE
@@ -196,10 +181,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- ============================================================================
--- 7. ROLES & PERMISSIONS
--- ============================================================================
--- Create roles idempotently
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin') THEN
@@ -211,41 +192,32 @@ BEGIN
 END
 $$;
 
--- Admin: full access to all tables and functions
 GRANT USAGE ON SCHEMA public TO admin;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO admin;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO admin;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO admin;
 
--- Support staff: can read and update stories, read support/company_contact,
--- and read survivor identity ONLY when the survivor has consented (enforced by RLS).
 GRANT USAGE ON SCHEMA public TO support_staff;
 GRANT SELECT, UPDATE ON story TO support_staff;
 GRANT SELECT ON survivor TO support_staff;
 GRANT SELECT ON support, company_contact TO support_staff;
 
--- ============================================================================
--- 8. ROW LEVEL SECURITY (RLS)
--- ============================================================================
 ALTER TABLE survivor ENABLE ROW LEVEL SECURITY;
 ALTER TABLE story ENABLE ROW LEVEL SECURITY;
 ALTER TABLE support ENABLE ROW LEVEL SECURITY;
 ALTER TABLE company_contact ENABLE ROW LEVEL SECURITY;
 
--- Policies for: survivor
 CREATE POLICY survivor_admin_all ON survivor
     FOR ALL
     TO admin
     USING (TRUE)
     WITH CHECK (TRUE);
 
--- Support staff can only view survivor records if the survivor explicitly consented
 CREATE POLICY survivor_staff_select_consented ON survivor
     FOR SELECT
     TO support_staff
     USING (consent_given = TRUE);
 
--- Policies for: story
 CREATE POLICY story_admin_all ON story
     FOR ALL
     TO admin
@@ -263,7 +235,6 @@ CREATE POLICY story_staff_update ON story
     USING (TRUE)
     WITH CHECK (TRUE);
 
--- Policies for: support
 CREATE POLICY support_admin_all ON support
     FOR ALL
     TO admin
@@ -275,7 +246,6 @@ CREATE POLICY support_staff_select ON support
     TO support_staff
     USING (is_active = TRUE);
 
--- Policies for: company_contact
 CREATE POLICY company_contact_admin_all ON company_contact
     FOR ALL
     TO admin

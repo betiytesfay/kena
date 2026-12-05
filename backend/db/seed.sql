@@ -89,7 +89,7 @@ INSERT INTO support (
 )
 SELECT
     org_ewla.id,
-    'legal',
+    'legal'::service_type_enum,
     'ነፃ የሕግ ምክር እና ውክልና አገልግሎት',
     'Free Legal Aid & Representation',
     'በፆታዊ ጥቃት ለተጎዱ ሴቶች ነፃ የሕግ ምክር፣ የፍርድ ቤት ውክልና እና የሰነድ ድጋፍ።',
@@ -100,7 +100,7 @@ SELECT
     '+251115507774',
     'Mon-Fri 08:30-17:00 EAT',
     FALSE,
-    'free',
+    'free'::service_cost_enum,
     ARRAY['am', 'en', 'om'],
     TRUE
 FROM org_ewla
@@ -109,7 +109,7 @@ UNION ALL
 
 SELECT
     org_awsad.id,
-    'shelter',
+    'shelter'::service_type_enum,
     'የሴቶች ደህንነቱ የተጠበቀ መጠለያ እና የስነ-ልቦና ድጋፍ',
     'Safe Shelter & Psychosocial Support',
     'ለጥቃት ተጎጂ ሴቶች እና ልጆቻቸው ጊዜያዊ ደህንነቱ የተጠበቀ መጠለያ፣ ምግብ እና የስነ-ልቦና ምክር።',
@@ -120,7 +120,7 @@ SELECT
     '+251116672290',
     '24/7',
     TRUE,
-    'free',
+    'free'::service_cost_enum,
     ARRAY['am', 'en'],
     TRUE
 FROM org_awsad
@@ -129,7 +129,7 @@ UNION ALL
 
 SELECT
     org_awsad.id,
-    'healthcare',
+    'healthcare'::service_type_enum,
     'የአዳማ ድንገተኛ የሕክምና እና የስነ-ልቦና ማዕከል',
     'Adama One-Stop Medical & Psychosocial Center',
     'ሚስጥራዊ የሕክምና ምርመራ፣ የአስቸኳይ ጊዜ መድኃኒት እና የስነ-ልቦና ድጋፍ።',
@@ -140,7 +140,7 @@ SELECT
     '+251221114560',
     '24/7',
     TRUE,
-    'free',
+    'free'::service_cost_enum,
     ARRAY['am', 'om', 'en'],
     TRUE
 FROM org_awsad;
