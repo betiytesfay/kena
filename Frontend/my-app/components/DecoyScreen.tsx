@@ -1,19 +1,35 @@
 "use client";
 
+import { LangCode, pageText } from "@/data/appData";
+
 interface DecoyScreenProps {
     onEnter: () => void;
+    lang: LangCode;
+    onLanguageChange: (lang: LangCode) => void;
 }
 
-export default function DecoyScreen({ onEnter }: DecoyScreenProps) {
+export default function DecoyScreen({ onEnter, lang, onLanguageChange }: DecoyScreenProps) {
     return (
         <section className="decoy-screen">
             <div className="decoy-card">
+                <select
+                    className="lang-select decoy-language"
+                    value={lang}
+                    onChange={(e) => onLanguageChange(e.target.value as LangCode)}
+                    aria-label="Language"
+                >
+                    <option value="am">አማርኛ</option>
+                    <option value="om">Oromoo</option>
+                    <option value="ti">ትግርኛ</option>
+                    <option value="so">Soomaali</option>
+                </select>
                 <button
                     type="button"
                     className="decoy-trigger"
                     onClick={onEnter}
-                    aria-label="ቡና አፈላል።"
+                    aria-label={pageText[lang].decoyTitle}
                 >
+                    <h1 className="decoy-header">{pageText[lang].decoyHeader}</h1>
                     <div className="jebena-wrap">
                         <svg
                             viewBox="0 0 200 230"
@@ -41,7 +57,10 @@ export default function DecoyScreen({ onEnter }: DecoyScreenProps) {
                             <circle cx="102" cy="34" r="4.5" fill="#D99B59" stroke="#2B1E16" strokeWidth="2" />
                         </svg>
                     </div>
-                    <span className="decoy-title">ቡና አፈላል።</span>
+                    <span className="decoy-title">{pageText[lang].decoyTitle}</span>
+                </button>
+                <button type="button" className="primary-btn decoy-enter-btn" onClick={onEnter}>
+                    {pageText[lang].decoyEnter}
                 </button>
             </div>
         </section>

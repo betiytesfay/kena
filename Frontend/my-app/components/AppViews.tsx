@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import {
-    initialWorkers,
+    LangCode,
+    pageText,
     placesData,
     storiesData,
     translations,
-    LangCode,
     ViewName,
-    Worker,
 } from "@/data/appData";
 
 export function HomeView({
@@ -99,22 +98,23 @@ export function HomeView({
     );
 }
 
-export function StoriesView({ onNavigate }: { onNavigate: (view: ViewName) => void }) {
+export function StoriesView({ lang, onNavigate }: { lang: LangCode; onNavigate: (view: ViewName) => void }) {
     const [cat, setCat] = useState<"all" | "help" | "healing" | "new">("all");
     const filtered = cat === "all" ? storiesData : storiesData.filter((s) => s.cat === cat);
+    const c = pageText[lang];
 
     return (
         <section>
-            <div className="eyebrow">እርስዎ ብቻ አይደሉም</div>
-            <h2 className="page-title">እውነተኛ ታሪኮች</h2>
-            <p className="page-subtitle">ስማቸው ሳይገለጽ የተጋሩ፣ በተስፋ የተሞሉ ታሪኮች።</p>
+            <div className="eyebrow">{c.storyEyebrow}</div>
+            <h2 className="page-title">{c.storyTitle}</h2>
+            <p className="page-subtitle">{c.storySubtitle}</p>
 
             <div className="filter-pills">
                 {[
-                    { key: "all", label: "ሁሉም" },
-                    { key: "help", label: "እርዳታ ማግኘት" },
-                    { key: "healing", label: "መፈወስ" },
-                    { key: "new", label: "አዲስ ጅማሮ" },
+                    { key: "all", label: c.filterAll },
+                    { key: "help", label: c.filterHelp },
+                    { key: "healing", label: c.filterHealing },
+                    { key: "new", label: c.filterNew },
                 ].map((item) => (
                     <button
                         key={item.key}
@@ -133,9 +133,9 @@ export function StoriesView({ onNavigate }: { onNavigate: (view: ViewName) => vo
                         <div className="story-watermark">{s.num}</div>
                         <div>
                             <div className="story-author">
-                                <div className="story-avatar">ስ</div>
+                                <div className="story-avatar">{c.anonymous.charAt(0)}</div>
                                 <div className="story-author-meta">
-                                    <strong>ስም ያልተገለጸ</strong>
+                                    <strong>{c.anonymous}</strong>
                                     <span>{s.location}</span>
                                 </div>
                             </div>
@@ -143,7 +143,7 @@ export function StoriesView({ onNavigate }: { onNavigate: (view: ViewName) => vo
                             <p>{s.body}</p>
                         </div>
                         <button type="button" className="story-link" onClick={() => onNavigate("report")}>
-                            ጥቆማ ለማድረግ →
+                            {c.shareAction}
                         </button>
                     </article>
                 ))}
@@ -152,21 +152,36 @@ export function StoriesView({ onNavigate }: { onNavigate: (view: ViewName) => vo
     );
 }
 
-export function PlacesView() {
+export function PlacesView({ lang }: { lang: LangCode }) {
     const [query, setQuery] = useState("");
     const [selectedId, setSelectedId] = useState(1);
+    const c = pageText[lang];
+    const areas: Record<LangCode, string[]> = {
+        am: ["ልደታ", "አራዳ", "ቂርቆስ", "ኮልፌ"],
+        om: ["Lidataa", "Aradaa", "Kirkos", "Kolfee"],
+        ti: ["ልደታ", "ኣራዳ", "ቂርቆስ", "ኮልፌ"],
+        so: ["Lideta", "Arada", "Kirkos", "Kolfe"],
+    };
+    const services = [c.placeService1, c.placeService2, c.placeService3, c.placeService4];
+    const getDistance = (id: number, original: string) => {
+        const distance = original.match(/\d+(?:\.\d+)?\s*ኪ\.ሜ/);
+        if (!distance) return areas[lang][id - 1];
+        const amount = distance[0].replace("ኪ.ሜ", "km");
+        const from = lang === "am" ? "ከእርስዎ" : lang === "om" ? "isin irraa" : lang === "ti" ? "ካባኹም" : "adkaaga";
+        return `${areas[lang][id - 1]} · ${from} ${amount}`;
+    };
 
-    const filtered = placesData.filter(
-        (p) =>
-            p.name.toLowerCase().includes(query.toLowerCase()) ||
-            p.distance.toLowerCase().includes(query.toLowerCase())
-    );
+    const filtered = placesData.filter((place) => {
+        const distance = getDistance(place.id, place.distance);
+        return place.name.toLowerCase().includes(query.toLowerCase()) ||
+            distance.toLowerCase().includes(query.toLowerCase());
+    });
 
     return (
         <section>
-            <div className="eyebrow">በአቅራቢያዎ</div>
-            <h2 className="page-title">የድጋፍ ቦታዎች</h2>
-            <p className="page-subtitle">በአካል ወይም በስልክ ሊያገኟቸው የሚችሉ የተረጋገጡ ቦታዎች።</p>
+            <div className="eyebrow">{c.placesEyebrow}</div>
+            <h2 className="page-title">{c.placesTitle}</h2>
+            <p className="page-subtitle">{c.placesSubtitle}</p>
 
             <div className="search-input-wrap">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -178,17 +193,17 @@ export function PlacesView() {
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="በስም ወይም በአካባቢ ይፈልጉ"
+                    placeholder={c.placeSearch}
                 />
             </div>
 
             <div className="places-layout">
                 <div className="places-list">
-                    {filtered.map((p) => (
+                    {filtered.map((place) => (
                         <div
-                            key={p.id}
-                            className={`place-card ${p.id === selectedId ? "active" : ""}`}
-                            onClick={() => setSelectedId(p.id)}
+                            key={place.id}
+                            className={`place-card ${place.id === selectedId ? "active" : ""}`}
+                            onClick={() => setSelectedId(place.id)}
                         >
                             <div className="place-left">
                                 <div className="place-icon">
@@ -198,17 +213,18 @@ export function PlacesView() {
                                     </svg>
                                 </div>
                                 <div>
-                                    <div className="status-dot">{p.status}</div>
-                                    <h4>{p.name}</h4>
+                                    <div className="status-dot">{place.id === 2 ? c.placeAlways : c.placeOpen}</div>
+                                    <h4>{place.name}</h4>
                                     <div className="place-meta">
-                                        {p.service} · {p.distance}
+                                        {services[place.id - 1]} · {getDistance(place.id, place.distance)}
                                     </div>
                                 </div>
                             </div>
                             <a
-                                href={`tel:${p.phone}`}
+                                href={`tel:${place.phone}`}
                                 className="call-btn"
-                                title={`ይደውሉ (${p.phone})`}
+                                title={`${c.placeCall} (${place.phone})`}
+                                aria-label={`${c.placeCall} (${place.phone})`}
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -221,204 +237,21 @@ export function PlacesView() {
 
                 <div className="map-panel">
                     <div className="map-roads" />
-                    {filtered.map((p) => (
+                    {filtered.map((place) => (
                         <button
-                            key={p.id}
+                            key={place.id}
                             type="button"
-                            className={`map-pin ${p.id === selectedId ? "selected" : ""}`}
-                            style={{ top: p.top, left: p.left }}
-                            title={p.name}
-                            onClick={() => setSelectedId(p.id)}
+                            className={`map-pin ${place.id === selectedId ? "selected" : ""}`}
+                            style={{ top: place.top, left: place.left }}
+                            title={place.name}
+                            onClick={() => setSelectedId(place.id)}
                         >
-                            <span>{p.id}</span>
+                            <span>{place.id}</span>
                         </button>
                     ))}
-                    <div className="map-city-badge">አዲስ አበባ</div>
+                    <div className="map-city-badge">{c.mapCity}</div>
                 </div>
             </div>
-        </section>
-    );
-}
-
-export function AdminView() {
-    const [workers, setWorkers] = useState<Worker[]>(initialWorkers);
-    const [search, setSearch] = useState("");
-    const [modalOpen, setModalOpen] = useState(false);
-    const [name, setName] = useState("");
-    const [role, setRole] = useState("ነርስ");
-    const [area, setArea] = useState("");
-
-    const filtered = workers.filter(
-        (w) =>
-            w.name.toLowerCase().includes(search.toLowerCase()) ||
-            w.area.toLowerCase().includes(search.toLowerCase()) ||
-            w.role.toLowerCase().includes(search.toLowerCase())
-    );
-
-    const handleAddWorker = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!name.trim() || !area.trim()) return;
-        setWorkers((prev) => [
-            {
-                initials: name.trim().charAt(0),
-                name: name.trim(),
-                role,
-                area: area.trim(),
-                status: "ተገኝቷል",
-            },
-            ...prev,
-        ]);
-        setName("");
-        setArea("");
-        setModalOpen(false);
-    };
-
-    return (
-        <section>
-            <div className="admin-header">
-                <div>
-                    <div className="eyebrow">የአገልግሎት አስተዳደር</div>
-                    <h2 className="page-title" style={{ marginBottom: "4px" }}>እንደምን አደሩ</h2>
-                    <p className="page-subtitle" style={{ marginBottom: 0 }}>የዛሬው የድጋፍ አገልግሎት አጠቃላይ እንቅስቃሴ።</p>
-                </div>
-                <button type="button" className="primary-btn" onClick={() => setModalOpen(true)}>
-                    + ባለሙያ መዝግብ
-                </button>
-            </div>
-
-            <div className="stats-grid">
-                <div className="stat-card">
-                    <div className="stat-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                            <circle cx="9" cy="7" r="4" />
-                        </svg>
-                    </div>
-                    <div>
-                        <small>የተመዘገቡ ባለሙያዎች</small>
-                        <strong>{workers.length}</strong>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="3" y="3" width="18" height="18" rx="2" />
-                            <line x1="9" y1="3" x2="9" y2="21" />
-                        </svg>
-                    </div>
-                    <div>
-                        <small>ንቁ ማዕከላት</small>
-                        <strong>6</strong>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                    </div>
-                    <div>
-                        <small>የተከናወኑ ጥያቄዎች</small>
-                        <strong>30</strong>
-                    </div>
-                </div>
-            </div>
-
-            <div className="table-card">
-                <div className="table-toolbar">
-                    <h3>የአገልግሎት ሰዎች</h3>
-                    <input
-                        className="form-control"
-                        style={{ maxWidth: "220px" }}
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="ፈልግ..."
-                    />
-                </div>
-                <div className="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ስም</th>
-                                <th>የስራ ድርሻ</th>
-                                <th>አካባቢ</th>
-                                <th>ሁኔታ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filtered.map((w, idx) => (
-                                <tr key={idx}>
-                                    <td>
-                                        <div className="worker-cell">
-                                            <div className="worker-badge">{w.initials}</div>
-                                            <span>{w.name}</span>
-                                        </div>
-                                    </td>
-                                    <td>{w.role}</td>
-                                    <td>{w.area}</td>
-                                    <td>
-                                        <span className="status-pill">{w.status}</span>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            {modalOpen && (
-                <div className="modal-backdrop">
-                    <div className="modal-box">
-                        <div className="modal-top">
-                            <h3 style={{ fontSize: "1.15rem" }}>አዲስ ባለሙያ ይመዝግቡ</h3>
-                            <button type="button" className="icon-btn" onClick={() => setModalOpen(false)}>
-                                ✕
-                            </button>
-                        </div>
-                        <form onSubmit={handleAddWorker}>
-                            <div className="form-group">
-                                <label>ሙሉ ስም</label>
-                                <input
-                                    className="form-control"
-                                    type="text"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="ሙሉ ስም ያስገቡ"
-                                    required
-                                />
-                            </div>
-                            <div className="form-group">
-                                <label>የስራ ድርሻ</label>
-                                <select className="form-control" value={role} onChange={(e) => setRole(e.target.value)}>
-                                    <option value="ነርስ">ነርስ</option>
-                                    <option value="የሕግ አማካሪ">የሕግ አማካሪ</option>
-                                    <option value="የሥነ-ልቦና አማካሪ">የሥነ-ልቦና አማካሪ</option>
-                                    <option value="የማኅበረሰብ አስተባባሪ">የማኅበረሰብ አስተባባሪ</option>
-                                </select>
-                            </div>
-                            <div className="form-group">
-                                <label>ተቋም / አካባቢ</label>
-                                <input
-                                    className="form-control"
-                                    type="text"
-                                    value={area}
-                                    onChange={(e) => setArea(e.target.value)}
-                                    placeholder="ለምሳሌ፡ ልደታ"
-                                    required
-                                />
-                            </div>
-                            <div className="form-group">
-                                <label>ስልክ ቁጥር</label>
-                                <input className="form-control" type="tel" placeholder="09XX XXX XXX" required />
-                            </div>
-                            <button type="submit" className="primary-btn" style={{ width: "100%", marginTop: "8px" }}>
-                                መዝግብ ✓
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            )}
         </section>
     );
 }
