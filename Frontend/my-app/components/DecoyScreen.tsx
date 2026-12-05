@@ -1,6 +1,6 @@
 "use client";
 
-import { LangCode, pageText } from "@/data/appData";
+import { LangCode, pageText, translations } from "@/data/appData";
 
 interface DecoyScreenProps {
     onEnter: () => void;
@@ -16,20 +16,20 @@ export default function DecoyScreen({ onEnter, lang, onLanguageChange }: DecoySc
                     className="lang-select decoy-language"
                     value={lang}
                     onChange={(e) => onLanguageChange(e.target.value as LangCode)}
-                    aria-label="Language"
+                    aria-label={translations[lang].languageLabel}
                 >
                     <option value="am">አማርኛ</option>
                     <option value="om">Oromoo</option>
                     <option value="ti">ትግርኛ</option>
                     <option value="so">Soomaali</option>
                 </select>
+                <h1 className="decoy-header">{pageText[lang].decoyHeader}</h1>
                 <button
                     type="button"
                     className="decoy-trigger"
                     onClick={onEnter}
                     aria-label={pageText[lang].decoyTitle}
                 >
-                    <h1 className="decoy-header">{pageText[lang].decoyHeader}</h1>
                     <div className="jebena-wrap">
                         <svg
                             viewBox="0 0 200 230"

@@ -1,14 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     LangCode,
     pageText,
+    placeNames,
     placesData,
     storiesData,
+    storyTranslations,
     translations,
     ViewName,
 } from "@/data/appData";
+
+const speechLocales: Record<LangCode, string> = {
+    am: "am-ET",
+    om: "om-ET",
+    ti: "ti-ET",
+    so: "so-SO",
+};
 
 export function HomeView({
     lang,
@@ -20,6 +29,12 @@ export function HomeView({
     const [playing, setPlaying] = useState(false);
     const t = translations[lang];
 
+    useEffect(() => {
+        return () => {
+            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        };
+    }, []);
+
     const handleListen = () => {
         if (!("speechSynthesis" in window)) return;
         if (playing) {
@@ -27,7 +42,9 @@ export function HomeView({
             setPlaying(false);
         } else {
             const utter = new SpeechSynthesisUtterance(`${t.homeHeading} ${t.homeSubtitle}`);
+            utter.lang = speechLocales[lang];
             utter.onend = () => setPlaying(false);
+            utter.onerror = () => setPlaying(false);
             setPlaying(true);
             window.speechSynthesis.speak(utter);
         }
@@ -100,14 +117,37 @@ export function HomeView({
 
 export function StoriesView({ lang, onNavigate }: { lang: LangCode; onNavigate: (view: ViewName) => void }) {
     const [cat, setCat] = useState<"all" | "help" | "healing" | "new">("all");
+    const [communityStories, setCommunityStories] = useState<{ id: string; story: string; createdAt: string }[]>([]);
+    const [communityStoriesUnavailable, setCommunityStoriesUnavailable] = useState(false);
     const filtered = cat === "all" ? storiesData : storiesData.filter((s) => s.cat === cat);
     const c = pageText[lang];
+
+    useEffect(() => {
+        let active = true;
+        fetch("/api/stories", { cache: "no-store" })
+            .then(async (response) => {
+                if (!response.ok) throw new Error("Could not load public stories.");
+                return response.json();
+            })
+            .then((stories: { id: string; story: string; createdAt: string }[]) => {
+                if (active) setCommunityStories(stories);
+            })
+            .catch(() => {
+                if (active) setCommunityStoriesUnavailable(true);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     return (
         <section>
             <div className="eyebrow">{c.storyEyebrow}</div>
             <h2 className="page-title">{c.storyTitle}</h2>
             <p className="page-subtitle">{c.storySubtitle}</p>
+            <button type="button" className="primary-btn stories-share-button" onClick={() => onNavigate("report")}>
+                {c.storyShareButton} →
+            </button>
 
             <div className="filter-pills">
                 {[
@@ -128,19 +168,39 @@ export function StoriesView({ lang, onNavigate }: { lang: LangCode; onNavigate: 
             </div>
 
             <div className="stories-grid">
-                {filtered.map((s) => (
-                    <article key={s.num} className={`story-card ${s.warm ? "warm-top" : ""}`}>
-                        <div className="story-watermark">{s.num}</div>
+                {filtered.map((s) => {
+                    const localized = storyTranslations[lang][storiesData.findIndex((story) => story.num === s.num)];
+                    return (
+                        <article key={s.num} className={`story-card ${s.warm ? "warm-top" : ""}`}>
+                            <div className="story-watermark">{s.num}</div>
+                            <div>
+                                <div className="story-author">
+                                    <div className="story-avatar">{c.anonymous.charAt(0)}</div>
+                                    <div className="story-author-meta">
+                                        <strong>{c.anonymous}</strong>
+                                        <span>{localized.location}</span>
+                                    </div>
+                                </div>
+                                <h3>{localized.title}</h3>
+                                <p>{localized.body}</p>
+                            </div>
+                            <button type="button" className="story-link" onClick={() => onNavigate("report")}>
+                                {c.shareAction}
+                            </button>
+                        </article>
+                    );
+                })}
+                {cat === "all" && communityStories.map((story) => (
+                    <article key={story.id} className="story-card community-story-card">
                         <div>
                             <div className="story-author">
                                 <div className="story-avatar">{c.anonymous.charAt(0)}</div>
                                 <div className="story-author-meta">
                                     <strong>{c.anonymous}</strong>
-                                    <span>{s.location}</span>
+                                    <span>{c.approvedStoryTag} · {new Date(story.createdAt).toLocaleDateString(lang)}</span>
                                 </div>
                             </div>
-                            <h3>{s.title}</h3>
-                            <p>{s.body}</p>
+                            <p>{story.story}</p>
                         </div>
                         <button type="button" className="story-link" onClick={() => onNavigate("report")}>
                             {c.shareAction}
@@ -148,6 +208,7 @@ export function StoriesView({ lang, onNavigate }: { lang: LangCode; onNavigate: 
                     </article>
                 ))}
             </div>
+            {communityStoriesUnavailable && <div className="error-banner stories-error">{c.storyLoadError}</div>}
         </section>
     );
 }
@@ -172,9 +233,14 @@ export function PlacesView({ lang }: { lang: LangCode }) {
     };
 
     const filtered = placesData.filter((place) => {
+        const localizedName = placeNames[lang][place.id];
+        const localizedService = services[place.id - 1];
         const distance = getDistance(place.id, place.distance);
-        return place.name.toLowerCase().includes(query.toLowerCase()) ||
-            distance.toLowerCase().includes(query.toLowerCase());
+        const normalizedQuery = query.trim().toLowerCase();
+        if (!normalizedQuery) return true;
+        return localizedName.toLowerCase().includes(normalizedQuery) ||
+            localizedService.toLowerCase().includes(normalizedQuery) ||
+            distance.toLowerCase().includes(normalizedQuery);
     });
 
     return (
@@ -214,7 +280,7 @@ export function PlacesView({ lang }: { lang: LangCode }) {
                                 </div>
                                 <div>
                                     <div className="status-dot">{place.id === 2 ? c.placeAlways : c.placeOpen}</div>
-                                    <h4>{place.name}</h4>
+                                    <h4>{placeNames[lang][place.id]}</h4>
                                     <div className="place-meta">
                                         {services[place.id - 1]} · {getDistance(place.id, place.distance)}
                                     </div>
@@ -243,7 +309,7 @@ export function PlacesView({ lang }: { lang: LangCode }) {
                             type="button"
                             className={`map-pin ${place.id === selectedId ? "selected" : ""}`}
                             style={{ top: place.top, left: place.left }}
-                            title={place.name}
+                            title={placeNames[lang][place.id]}
                             onClick={() => setSelectedId(place.id)}
                         >
                             <span>{place.id}</span>

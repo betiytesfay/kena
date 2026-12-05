@@ -17,6 +17,7 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
     const [phone, setPhone] = useState("");
     const [reviewConsent, setReviewConsent] = useState(false);
     const [callbackConsent, setCallbackConsent] = useState(false);
+    const [sharePublicly, setSharePublicly] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [submitted, setSubmitted] = useState(false);
@@ -47,11 +48,23 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
                     phone: phone.trim() || null,
                     reviewConsent,
                     callbackConsent: phone.trim() ? callbackConsent : false,
+                    sharePublicly,
                     language: lang,
                 }),
             });
 
-            if (!response.ok) throw new Error("Report submission failed");
+            if (!response.ok) {
+                const payload = await response.json().catch(() => null) as { code?: string } | null;
+                if (payload?.code === "invalid_phone") {
+                    setError(c.invalidPhone);
+                    return;
+                }
+                if (payload?.code === "callback_consent_required") {
+                    setError(c.callbackConsentRequired);
+                    return;
+                }
+                throw new Error("Report submission failed");
+            }
             setSubmitted(true);
         } catch {
             setError(c.reportError);
@@ -71,7 +84,10 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
                     </div>
                     <div className="eyebrow">{c.successEyebrow}</div>
                     <h2 className="page-title">{c.successTitle}</h2>
-                    <p className="page-subtitle">{c.successBody}</p>
+                    <p className="page-subtitle">
+                        {c.successBody}
+                        {sharePublicly ? ` ${c.publicStoryPending}` : ""}
+                    </p>
                     <button type="button" className="primary-btn" onClick={() => onNavigate("home")}>
                         {c.backHome}
                     </button>
@@ -150,7 +166,11 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
                         autoComplete="tel"
                         maxLength={20}
                         value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
+                        onChange={(event) => {
+                            const nextPhone = event.target.value;
+                            setPhone(nextPhone);
+                            if (!nextPhone.trim()) setCallbackConsent(false);
+                        }}
                         placeholder={c.phonePlaceholder}
                     />
                     <small className="field-help">{c.phoneHelp}</small>
@@ -177,6 +197,14 @@ export default function ReportView({ lang, onNavigate }: ReportViewProps) {
                             <span>{c.callConsent}</span>
                         </label>
                     )}
+                    <label className="checkbox-row">
+                        <input
+                            type="checkbox"
+                            checked={sharePublicly}
+                            onChange={(event) => setSharePublicly(event.target.checked)}
+                        />
+                        <span>{c.publicStoryConsent}</span>
+                    </label>
                 </div>
 
                 {error && <div className="error-banner" role="alert">{error}</div>}
