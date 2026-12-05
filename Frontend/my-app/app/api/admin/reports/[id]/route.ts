@@ -1,8 +1,6 @@
 import { getCurrentStaff, hasSameOrigin } from "@/lib/auth";
 import { withDatabaseRole } from "@/lib/db";
 
-export const runtime = "nodejs";
-
 interface RouteContext {
     params: Promise<{ id: string }>;
 }

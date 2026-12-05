@@ -2,8 +2,6 @@ import { getCurrentStaff } from "@/lib/auth";
 import { decryptSensitive } from "@/lib/crypto";
 import { withDatabaseRole } from "@/lib/db";
 
-export const runtime = "nodejs";
-
 function safeDecryptField(value: Buffer | null | undefined): string {
     if (!value) return "";
     try {

@@ -5,8 +5,6 @@ import { withDatabaseRole } from "@/lib/db";
 import { normalizeEthiopianPhone } from "@/lib/support";
 import { LangCode } from "@/data/appData";
 
-export const runtime = "nodejs";
-
 const allowedLanguages: LangCode[] = ["am", "om", "ti", "so"];
 
 export async function POST(request: Request) {

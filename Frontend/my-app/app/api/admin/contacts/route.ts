@@ -2,8 +2,6 @@ import { getCurrentStaff, hasSameOrigin } from "@/lib/auth";
 import { withDatabaseRole } from "@/lib/db";
 import { parseSupportContact } from "@/lib/support";
 
-export const runtime = "nodejs";
-
 export async function POST(request: Request) {
     const user = await getCurrentStaff();
     if (!user) return Response.json({ error: "Authentication required." }, { status: 401 });

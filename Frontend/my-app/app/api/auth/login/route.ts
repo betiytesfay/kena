@@ -3,8 +3,6 @@ import { createStaffSession, hasSameOrigin, sessionCookieOptions } from "@/lib/a
 import { verifyPassword } from "@/lib/crypto";
 import { withDatabaseRole } from "@/lib/db";
 
-export const runtime = "nodejs";
-
 const dummyPasswordHash = `scrypt$${Buffer.alloc(16).toString("base64url")}$${Buffer.alloc(64).toString("base64url")}`;
 
 export async function POST(request: Request) {

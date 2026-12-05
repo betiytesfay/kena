@@ -2,8 +2,6 @@ import { cookies } from "next/headers";
 import { revokeStaffSession, STAFF_SESSION_COOKIE } from "@/lib/auth";
 import { hasSameOrigin } from "@/lib/auth";
 
-export const runtime = "nodejs";
-
 export async function POST(request: Request) {
     if (!hasSameOrigin(request)) {
         return Response.json({ error: "Forbidden." }, { status: 403 });
