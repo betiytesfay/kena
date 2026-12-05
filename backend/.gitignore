@@ -1,3 +1,5 @@
 node_modules/
 .env
 *.log
+uploads/voice-stories/*
+!uploads/voice-stories/.gitkeep
