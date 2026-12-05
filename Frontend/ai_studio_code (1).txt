@@ -1,0 +1,11 @@
+src/
+├── app/
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx
+├── data/
+│   └── appData.ts
+└── components/
+    ├── DecoyScreen.tsx
+    ├── ReportView.tsx
+    └── AppViews.tsx
