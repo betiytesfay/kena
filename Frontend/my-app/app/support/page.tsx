@@ -311,6 +311,14 @@ export default function SupportPortalPage() {
                             />
                         </div>
 
+                        <div className="privacy-box" style={{ marginBottom: "14px", padding: "12px 14px", fontSize: "0.86rem" }}>
+                            <div>
+                                <strong style={{ display: "block", marginBottom: "4px" }}>ለሙከራ ለመግባት ይህን ይጠቀሙ፦</strong>
+                                <div>ኢሜይል: <code>admin@kena.org</code></div>
+                                <div>የይለፍ ቃል: <code>KenaAdmin2026!</code></div>
+                            </div>
+                        </div>
+
                         {loginError && <div className="error-banner" role="alert">{loginError}</div>}
 
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", marginTop: "12px" }}>
